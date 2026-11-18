@@ -2,8 +2,9 @@
 using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Contracts.Admin;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Domain.Entities;
+using noKeyCloud.Shared.Common;
+
 
 namespace noKeyCloud.Application.Features.Admin.GenerateRegisterInvite;
 

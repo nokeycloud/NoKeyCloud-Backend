@@ -1,6 +1,6 @@
 ﻿using MediatR;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.User;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.GetMe;
 

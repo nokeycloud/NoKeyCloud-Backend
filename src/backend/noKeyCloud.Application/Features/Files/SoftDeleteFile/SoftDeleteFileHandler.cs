@@ -1,7 +1,7 @@
 ﻿using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.File;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Files.SoftDeleteFile;
 

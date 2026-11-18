@@ -1,6 +1,5 @@
-﻿
-using noKeyCloud.Contracts.Common;
-using noKeyCloud.Domain.Entities;
+﻿using noKeyCloud.Domain.Entities;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Abstractions.Repositories;
 

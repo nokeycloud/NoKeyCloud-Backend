@@ -1,8 +1,4 @@
-﻿
-
-using noKeyCloud.Contracts.Common;
-
-namespace noKeyCloud.Domain.Entities;
+﻿namespace noKeyCloud.Domain.Entities;
 
 public class User
 {

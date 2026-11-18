@@ -1,9 +1,6 @@
 ﻿using MediatR;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.File;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Files.DownloadFile { }
 public record DownloadFileCommand(

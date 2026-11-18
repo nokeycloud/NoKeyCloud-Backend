@@ -1,6 +1,6 @@
 ﻿using MediatR;
 using noKeyCloud.Contracts.Admin;
-using noKeyCloud.Contracts.Common;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Admin.GenerateRegisterInvite;
 

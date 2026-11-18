@@ -1,10 +1,10 @@
 ﻿using System.Text;
 using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Domain.Entities;
 using noKeyCloud.Application.Features.Folders;
 using noKeyCloud.Domain.Enums;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.Register;
 

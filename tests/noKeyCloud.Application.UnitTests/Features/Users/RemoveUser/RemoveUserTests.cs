@@ -2,8 +2,8 @@
 using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Application.Abstractions.Services;
 using noKeyCloud.Application.Features.Users.RemoveUser;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Domain.Entities;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.UnitTests.Features.Users.RemoveUser;
 

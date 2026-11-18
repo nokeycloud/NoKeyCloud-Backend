@@ -1,5 +1,5 @@
 ﻿
-namespace noKeyCloud.Contracts.Common;
+namespace noKeyCloud.Shared.Common;
 
 public class Result
 {

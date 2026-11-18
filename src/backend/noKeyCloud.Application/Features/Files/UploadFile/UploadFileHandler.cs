@@ -1,8 +1,7 @@
 ﻿using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.File;
-using System.Text;
+using noKeyCloud.Shared.Common;
 using File = noKeyCloud.Domain.Entities.File;
 
 namespace noKeyCloud.Application.Features.Files.UploadFile;
