@@ -6,7 +6,7 @@ using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.RemoveUser;
 
-public class RemoveUserCommandHandler(IUserRepository userRepository, IRefreshTokenProvider refreshTokenProvider)
+public class RemoveUserCommandHandler(IUserRepository userRepository, IAuthService authService, IUnitOfWork unitOfWork)
     : IRequestHandler<RemoveUserCommand, Result<RemoveUserResponse>>
 {
     public async Task<Result<RemoveUserResponse>> Handle(RemoveUserCommand request, CancellationToken cancellationToken)
@@ -16,11 +16,17 @@ public class RemoveUserCommandHandler(IUserRepository userRepository, IRefreshTo
         
         if (user == null) return Result<RemoveUserResponse>.Failure("User not found");
 
-        var result = await userRepository.RemoveUserByUser(user, cancellationToken);
-        
-        if (!result.IsSuccess) return Result<RemoveUserResponse>.Failure(result.Error);
+        try
+        {
+            userRepository.RemoveUserByUser(user);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception e)
+        {
+            return Result<RemoveUserResponse>.Failure(e.Message);
+        }
 
-        await refreshTokenProvider.InvalidateRefreshTokenAsync(userId, cancellationToken);
+        await authService.RefreshTokens.RevokeAllSessionsAsync(userId, cancellationToken);
         
         var response = new RemoveUserResponse("User successfully removed");
 

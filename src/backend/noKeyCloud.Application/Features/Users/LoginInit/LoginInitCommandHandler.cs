@@ -6,7 +6,7 @@ using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.LoginInit;
 
-public class LoginInitCommandHandler(IUserRepository userRepository, IOpaqueServerSetupProvider serverSetupProvider, IOpaqueAuthService opaqueAuthService, IOpaqueSessionStore sessionStore)
+public class LoginInitCommandHandler(IUserRepository userRepository, IOpaqueServerSetupProvider serverSetupProvider, IAuthService authService, IOpaqueCredentialRepository credentialRepository)
     : IRequestHandler<LoginInitCommand, Result<LoginInitResponse>>
 {
     public async Task<Result<LoginInitResponse>> Handle(LoginInitCommand request, CancellationToken cancellationToken)
@@ -25,11 +25,16 @@ public class LoginInitCommandHandler(IUserRepository userRepository, IOpaqueServ
 
         try 
         {
-            var loginStartResponse = opaqueAuthService.ServerStartLogin(serverSetup, request.StartLoginRequest,
-                user.UserIdentifier.ToString(), user.RegistrationRecord);
+            var registrationRecord = await credentialRepository.GetByUserIdAsync(user.Id, cancellationToken);
+            if (registrationRecord is null)
+            {
+                return Result<LoginInitResponse>.Failure("Invalid credentials.");
+            }
+            var loginStartResponse = authService.Opaque.ServerStartLogin(serverSetup, request.StartLoginRequest,
+                user.UserIdentifier.ToString(), registrationRecord.RegistrationRecord);
             
             var sessionId = Guid.NewGuid();
-            await sessionStore.SaveSessionAsync(sessionId, user.Id, loginStartResponse.ServerLoginState);
+            await authService.OpaqueSessions.SaveSessionAsync(sessionId, user.Id, loginStartResponse.ServerLoginState);
 
             var response = new LoginInitResponse(
                 loginStartResponse.LoginResponse,
