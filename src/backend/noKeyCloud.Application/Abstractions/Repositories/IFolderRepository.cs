@@ -13,9 +13,13 @@ public interface IFolderRepository
     
     Task<(List<noKeyCloud.Domain.Entities.File>, List<Folder>)> GetFilesOrContentAsync(Guid folderId, Guid userId, CancellationToken cancellationToken);
 
-    Task<Folder> AddFolder(Folder folder, CancellationToken cancellationToken = default);
+    void Add(Folder folder);
 
     Task<Folder> GetUserHomeFolder(Guid UserId, CancellationToken cancellationToken);
     
     Task<Folder?> GetByIdAndUserIdAsync(Guid folderId, Guid userId, CancellationToken cancellationToken);
+
+    Task<(bool, string)> SoftDeleteFoldersById(List<Guid> foldersId, Guid userId, CancellationToken cancellationToken);
+    
+    Task<(bool,string)> GetFolderAndSubFoldersById(List<Guid> foldersId, Guid folderId, Guid userId, CancellationToken cancellationToken);
 }

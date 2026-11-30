@@ -44,7 +44,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUserRepository, UserRepository>();
 
-        services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<IJwtProvider, JwtProvider>();
 
         services.AddScoped<IFileRepository, FileRepository>();
 
@@ -65,6 +65,20 @@ public static class DependencyInjection
         services.AddSingleton<IUploadSessionStore, RedisUploadSessionStore>();
         
         services.AddHostedService<TempFileCleanupService>();
+        
+        services.AddScoped<IAuthService, AuthService>();
+        
+        services.AddScoped<IOpaqueCredentialRepository, OpaqueCredentialRepository>();
+        
+        services.AddScoped<IMasterKeyWrapRepository, MasterKeyWrapRepository>();
+        
+        services.AddScoped<IWebAuthnCredentialRepository, WebAuthnCredentialRepository>();
+        
+        services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
+        
+        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+        
+        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DataContext>());
 
 
         var postgreUrl = Environment.GetEnvironmentVariable("DB_HOST");
