@@ -1,6 +1,6 @@
 ﻿using MediatR;
 using noKeyCloud.Contracts.Authenticate;
-using noKeyCloud.Contracts.Common;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.LoginInit;
 

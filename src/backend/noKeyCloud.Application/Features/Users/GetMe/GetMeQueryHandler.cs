@@ -1,8 +1,8 @@
 ﻿using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Application.Features.Folders;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.User;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Users.GetMe;
 

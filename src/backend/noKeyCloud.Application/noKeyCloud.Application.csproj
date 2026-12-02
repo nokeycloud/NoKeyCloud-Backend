@@ -7,12 +7,14 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\noKeyCloud.Domain\noKeyCloud.Domain.csproj" />
+      <PackageReference Include="MediatR" Version="12.4.1" />
+      <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.7" />
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="MediatR" Version="12.4.1" />
-      <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.7" />
+      <ProjectReference Include="..\..\shared\noKeyCloud.Contracts\noKeyCloud.Contracts.csproj" />
+      <ProjectReference Include="..\noKeyCloud.Domain\noKeyCloud.Domain.csproj" />
+      <ProjectReference Include="..\noKeyCloud.Shared\noKeyCloud.Shared.csproj" />
     </ItemGroup>
 
 </Project>

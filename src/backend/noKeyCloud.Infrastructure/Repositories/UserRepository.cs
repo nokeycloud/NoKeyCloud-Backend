@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Domain.Entities;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Infrastructure.Repositories;
 

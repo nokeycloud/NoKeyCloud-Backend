@@ -1,8 +1,7 @@
 ﻿using MediatR;
 using noKeyCloud.Application.Abstractions.Repositories;
-using noKeyCloud.Application.Features.Folders.GetAncestry;
-using noKeyCloud.Contracts.Common;
 using noKeyCloud.Contracts.Folders;
+using noKeyCloud.Shared.Common;
 
 namespace noKeyCloud.Application.Features.Folders.GetAncestry;
 

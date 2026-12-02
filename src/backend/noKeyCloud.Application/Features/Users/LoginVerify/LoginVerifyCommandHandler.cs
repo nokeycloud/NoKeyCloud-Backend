@@ -4,7 +4,7 @@ using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Application.Abstractions.Services;
 using noKeyCloud.Application.Configuration;
 using noKeyCloud.Contracts.Authenticate;
-using noKeyCloud.Contracts.Common;
+using noKeyCloud.Shared.Common;
 using noKeyCloud.Domain.Enums;
 
 namespace noKeyCloud.Application.Features.Users.LoginVerify;

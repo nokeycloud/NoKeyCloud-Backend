@@ -22,6 +22,7 @@
     <ItemGroup>
       <ProjectReference Include="..\noKeyCloud.Application\noKeyCloud.Application.csproj" />
       <ProjectReference Include="..\noKeyCloud.Domain\noKeyCloud.Domain.csproj" />
+      <ProjectReference Include="..\noKeyCloud.Shared\noKeyCloud.Shared.csproj" />
     </ItemGroup>
 
 </Project>
