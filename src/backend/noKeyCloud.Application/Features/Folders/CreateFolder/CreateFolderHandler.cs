@@ -28,6 +28,18 @@ public class CreateFolderHandler(IFolderRepository folderRepository, IUnitOfWork
         
         var parentFolderId = request.ParentFolderId ?? null;
 
+        var parentFolder = await folderRepository.GetByIdAndUserIdAsync(parentFolderId!.Value, request.UserId, cancellationToken);
+
+        if (parentFolder is null)
+        {
+            throw new ArgumentException("Parent folder not found.", nameof(request.ParentFolderId));
+        }
+
+        if (await folderRepository.IsInTrashAsync(parentFolder.Id, request.UserId, cancellationToken))
+        {
+            throw new ArgumentException("Cannot create a folder in the trash.", nameof(request.ParentFolderId));
+        }
+
         var now = DateTime.UtcNow;
         var folder = new Folder(
             id: Guid.NewGuid(),

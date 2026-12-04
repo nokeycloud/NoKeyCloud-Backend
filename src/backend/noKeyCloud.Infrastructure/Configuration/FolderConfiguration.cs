@@ -21,11 +21,28 @@ namespace noKeyCloud.Infrastructure.Configuration
                 .HasOne(u => u.User)
                 .WithMany(s => s.Folders)
                 .HasForeignKey(s => s.UserId);
-            
+
+            builder
+                .HasOne<Folder>()
+                .WithMany()
+                .HasForeignKey(f => f.PreviousFolderId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             builder
                 .HasIndex(f => new { f.UserId, f.ParentFolderId })
                 .IsUnique()
                 .HasFilter("\"ParentFolderId\" IS NULL");
+
+            builder
+                .HasIndex(f => f.UserId)
+                .IsUnique()
+                .HasDatabaseName("IX_Folders_TrashPerUser")
+                .HasFilter("\"IsTrash\"");
+
+            builder.HasIndex(f => f.ParentFolderId);
+            builder.HasIndex(f => new { f.UserId, f.PreviousFolderId })
+                .HasDatabaseName("IX_Folders_Trash")
+                .HasFilter("\"PreviousFolderId\" IS NOT NULL");
         }
     }
 }

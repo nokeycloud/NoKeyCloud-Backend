@@ -97,7 +97,7 @@ public class RegisterUserTests
             .Callback<User>(u => capturedUser = u);
         _folderRepositoryMock
             .Setup(r => r.Add(It.IsAny<Folder>()))
-            .Callback<Folder>(f => capturedFolder = f);
+            .Callback<Folder>(f => { if (f.ParentFolderId is null) capturedFolder = f; });
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
@@ -111,6 +111,32 @@ public class RegisterUserTests
         Assert.Null(capturedFolder.ParentFolderId);
         Assert.Equal(RootFolderKey, capturedFolder.EncryptedKey);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_FirstUser_ShouldCreateTrashFolderUnderRoot()
+    {
+        Folder? rootFolder = null;
+        Folder? trashFolder = null;
+
+        SetupFirstUserPersist();
+        _folderRepositoryMock
+            .Setup(r => r.Add(It.IsAny<Folder>()))
+            .Callback<Folder>(f =>
+            {
+                if (f.IsTrash) trashFolder = f;
+                else rootFolder = f;
+            });
+
+        var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(rootFolder);
+        Assert.NotNull(trashFolder);
+        Assert.Equal(rootFolder!.Id, trashFolder!.ParentFolderId);
+        Assert.Equal(rootFolder.UserId, trashFolder.UserId);
+        Assert.False(trashFolder.IsInTrash);
+        Assert.Equal(RootFolderKey, trashFolder.EncryptedKey);
     }
 
     [Fact]

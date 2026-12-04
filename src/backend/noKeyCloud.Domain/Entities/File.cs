@@ -25,10 +25,12 @@ public class File
     public Guid ParentFolderId { get; private set; }
     
     public Guid UserId { get; private set; }
-    
-    public bool IsDeleted { get; private set; } =  false;
 
-    public DateTime? DeletedAt { get; private set; } = null;
+    public Guid? PreviousFolderId { get; private set; }
+
+    public DateTime? TrashedAt { get; private set; } = null;
+    
+    public bool IsInTrash => PreviousFolderId != null;
     
     
     //Navigation
@@ -62,10 +64,22 @@ public class File
         OwnerUser = user;
     }
 
-    public void SoftDelete()
+    public void MoveToTrash(Guid trashFolderId)
     {
-        IsDeleted = true;
-        DeletedAt = DateTime.UtcNow;
+        if (IsInTrash) return;
+
+        PreviousFolderId = ParentFolderId;
+        ParentFolderId = trashFolderId;
+        TrashedAt = DateTime.UtcNow;
+        UpdatedAt = TrashedAt.Value;
+    }
+
+    public void Restore(Guid targetFolderId)
+    {
+        ParentFolderId = targetFolderId;
+        PreviousFolderId = null;
+        TrashedAt = null;
+        UpdatedAt = DateTime.UtcNow;
     }
     
     //EF

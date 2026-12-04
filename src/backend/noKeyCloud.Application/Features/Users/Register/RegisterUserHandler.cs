@@ -71,6 +71,16 @@ public class RegisterUserHandler(
               parentFolderId: null,
               userId: user.Id
             );
+
+            var trashFolder = new Folder(
+                id: Guid.NewGuid(),
+                encryptedName: temporaryNameBytes,
+                encryptedKey: request.RootFolderKey,
+                createdAt: now,
+                updatedAt: now,
+                parentFolderId: rootFolderId,
+                userId: user.Id,
+                isTrash: true);
             
             var recoveryMethod = new RecoveryMethod(
                 Guid.NewGuid(),
@@ -94,6 +104,7 @@ public class RegisterUserHandler(
 
             userRepository.CreateUser(user);
             folderRepository.Add(rootFolder);
+            folderRepository.Add(trashFolder);
             recoveryMethodRepository.Add(recoveryMethod);
             opaqueCredentialRepository.Add(registrationRecord);
             masterKeyWrapRepository.Add(masterKeyWrap);

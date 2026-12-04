@@ -9,20 +9,26 @@ namespace noKeyCloud.Application.Features.Files.DownloadFile
     {
         public async Task<Result<DownloadFileResponse>> Handle(DownloadFileCommand request, CancellationToken cancellationToken)
         {
-            var response = await fileRepository.GetFileById(request.fileId, request.userId, cancellationToken);
+            try
+            {
+                var response = await fileRepository.GetFileById(request.fileId, request.userId, cancellationToken);
 
-            var Answer = new DownloadFileResponse
-            (
-                fileId: response.file.Id,
-                fileContent: response.content,
-                MimeType: response.file.MimeType,
-                EncryptedName: response.file.EncryptedName,
-                EncryptedKey: response.file.EncryptedKey,
-                Checksum: response.file.Checksum
-            );
+                var answer = new DownloadFileResponse
+                (
+                    fileId: response.file.Id,
+                    fileContent: response.content,
+                    MimeType: response.file.MimeType,
+                    EncryptedName: response.file.EncryptedName,
+                    EncryptedKey: response.file.EncryptedKey,
+                    Checksum: response.file.Checksum
+                );
 
-            return Result<DownloadFileResponse>.Success(Answer);
+                return Result<DownloadFileResponse>.Success(answer);
+            }
+            catch (Exception ex)
+            {
+                return Result<DownloadFileResponse>.Failure(ex.Message);
+            }
         }
-
     }
 }

@@ -20,6 +20,7 @@ public class DataContext : DbContext, IUnitOfWork
     public DbSet<User> Users { get; set; }
     public DbSet<UserShare> UserShares { get; set; }
     public DbSet<RegisterInvite> RegisterInvites { get; set; }
+
     public DbSet<OpaqueCredential> OpaqueCredentials { get; set; }
     public DbSet<WebAuthnCredential> WebAuthnCredentials { get; set; }
     public DbSet<ExternalLogin> ExternalLogins { get; set; }

@@ -20,6 +20,17 @@ namespace noKeyCloud.Infrastructure.Configuration
                 .WithMany(s => s.Files)
                 .HasForeignKey(s => s.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder
+                .HasOne<Domain.Entities.Folder>()
+                .WithMany()
+                .HasForeignKey(f => f.PreviousFolderId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.HasIndex(f => f.ParentFolderId);
+            builder.HasIndex(f => new { f.UserId, f.PreviousFolderId })
+                .HasDatabaseName("IX_Files_Trash")
+                .HasFilter("\"PreviousFolderId\" IS NOT NULL");
         }
     }
 }

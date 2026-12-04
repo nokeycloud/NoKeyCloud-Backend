@@ -31,6 +31,9 @@ public class UploadFileHandler(IFileRepository fileRepository, IUserRepository u
 
         if (user == null) return Result<UploadFileResponse>.Failure("User not found");
         if (folder == null) return Result<UploadFileResponse>.Failure("Folder not found");
+        if (folder.UserId != userId) return Result<UploadFileResponse>.Failure("Folder not found");
+        if (await folderRepository.IsInTrashAsync(folder.Id, userId, cancellationToken))
+            return Result<UploadFileResponse>.Failure("Folder is in the trash.");
 
         try
         {
