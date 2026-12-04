@@ -25,4 +25,8 @@
       <ProjectReference Include="..\noKeyCloud.Shared\noKeyCloud.Shared.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="noKeyCloud.Application.UnitTests" />
+    </ItemGroup>
+
 </Project>
