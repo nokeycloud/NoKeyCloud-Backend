@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using noKeyCloud.Application.Features.Files.CreateFile;
@@ -6,7 +6,6 @@ using noKeyCloud.Application.Features.Files.UploadFile;
 using noKeyCloud.Contracts.File;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using noKeyCloud.Application.Features.Files.SoftDeleteFile;
 
 namespace noKeyCloud.api.Controllers;
 
@@ -99,27 +98,5 @@ public class FileController : ControllerBase
         }
         return BadRequest(result.Error);
     }
-    
-    [Authorize]
-    [HttpPost("trash/{id}")]
-    public async Task<IActionResult> SoftDeleteFile([FromRoute] Guid id)
-    {
-        var userIdClaim = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
-        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
-        {
-            return Unauthorized("Invalid token claims");
-        }
-        
-        var command = new SoftDeleteFileCommand(
-            userId,
-            id);
-
-        var result = await _mediator.Send(command);
-
-        if (result.IsSuccess)
-        {
-            return Ok();
-        }
-        return BadRequest(result.Error);
-    }
+   
 }

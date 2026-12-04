@@ -61,7 +61,7 @@ public class DownloadFileTests
     }
 
     [Fact]
-    public async Task Handle_WhenIdIsInvalid_ShouldThrowError()
+    public async Task Handle_WhenRepositoryThrows_ShouldReturnFailure()
     {
         var userId = Guid.NewGuid();
         var fileId = Guid.NewGuid();
@@ -72,6 +72,27 @@ public class DownloadFileTests
 
         var command = new DownloadFileCommand(userId, fileId);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(command, CancellationToken.None));
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("File not found", result.Error);
+    }
+
+    [Fact]
+    public async Task Handle_WhenFileIsInTrash_ShouldReturnFailure()
+    {
+        var userId = Guid.NewGuid();
+        var fileId = Guid.NewGuid();
+
+        _fileRepositoryMock
+            .Setup(repo => repo.GetFileById(fileId, userId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Exception("File is in the trash."));
+
+        var command = new DownloadFileCommand(userId, fileId);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("File is in the trash.", result.Error);
     }
 }

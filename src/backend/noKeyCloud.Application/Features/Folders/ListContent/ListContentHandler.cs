@@ -14,21 +14,22 @@ namespace noKeyCloud.Application.Features.Folders.ListContent
         }
         public async Task<Result<ListContentResponse>> Handle(ListContentQuery request, CancellationToken cancellationToken)
         {
-
             try
             {
                 var requestedFolder = await _FolderRepository.GetFolderByFolderId(request.FolderId, cancellationToken);
-                
-                if (requestedFolder == null) return Result<ListContentResponse>.Failure("Folder not found");
-                
-                if(requestedFolder.IsDeleted) return Result<ListContentResponse>.Failure("Folder is deleted");
-                
+
+                if (requestedFolder == null || requestedFolder.UserId != request.UserId)
+                    return Result<ListContentResponse>.Failure("Folder not found");
+
+                if (await _FolderRepository.IsInTrashAsync(requestedFolder.Id, request.UserId, cancellationToken))
+                    return Result<ListContentResponse>.Failure("Folder is in the trash");
+
                 var folder =
                     await _FolderRepository.GetFilesOrContentAsync(request.FolderId, request.UserId, cancellationToken);
 
-                var files = folder.Item1.Where(f => !f.IsDeleted).ToList();
-                
-                var folders = folder.Item2.Where(f => !f.IsDeleted).ToList();
+                var files = folder.Item1;
+
+                var folders = folder.Item2;
 
                 var response = new ListContentResponse
                 (
@@ -61,7 +62,6 @@ namespace noKeyCloud.Application.Features.Folders.ListContent
             {
                 return Result<ListContentResponse>.Failure(ex.Message);
             }
-            
         }
     }
 }

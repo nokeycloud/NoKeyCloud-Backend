@@ -17,10 +17,14 @@ public class Folder
     public Guid? ParentFolderId { get; private set; }
     
     public Guid UserId { get; private set; }
-    
-    public bool IsDeleted { get; private set; } =  false;
 
-    public DateTime? DeletedAt { get; private set; } = null;
+    public Guid? PreviousFolderId { get; private set; }
+
+    public DateTime? TrashedAt { get; private set; } = null;
+
+    public bool IsTrash { get; private set; }
+
+    public bool IsInTrash => PreviousFolderId != null;
     
     
     //Navigation
@@ -38,7 +42,7 @@ public class Folder
     //Validation
 
     public Folder(Guid id, byte[] encryptedName, byte[] encryptedKey, DateTime createdAt, DateTime updatedAt,
-        Guid? parentFolderId, Guid userId)
+        Guid? parentFolderId, Guid userId, bool isTrash = false)
     {
         Id = id;
         EncryptedName = encryptedName;
@@ -47,12 +51,34 @@ public class Folder
         UpdatedAt = updatedAt;
         ParentFolderId = parentFolderId;
         UserId = userId;
+        IsTrash = isTrash;
     }
     
-    public void SoftDelete()
+    public void MoveToTrash(Guid trashFolderId)
     {
-        IsDeleted = true;
-        DeletedAt = DateTime.UtcNow;
+        if (IsTrash)
+            throw new InvalidOperationException("The trash folder cannot be moved to the trash.");
+
+        if (ParentFolderId == null)
+            throw new InvalidOperationException("The root folder cannot be moved to the trash.");
+
+        if (IsInTrash) return;
+
+        PreviousFolderId = ParentFolderId;
+        ParentFolderId = trashFolderId;
+        TrashedAt = DateTime.UtcNow;
+        UpdatedAt = TrashedAt.Value;
+    }
+
+    public void Restore(Guid targetFolderId)
+    {
+        if (IsTrash)
+            throw new InvalidOperationException("The trash folder cannot be restored.");
+
+        ParentFolderId = targetFolderId;
+        PreviousFolderId = null;
+        TrashedAt = null;
+        UpdatedAt = DateTime.UtcNow;
     }
     
     //EF

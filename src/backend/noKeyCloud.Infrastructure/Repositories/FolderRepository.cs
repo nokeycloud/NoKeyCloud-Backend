@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using noKeyCloud.Application.Abstractions.Repositories;
 using noKeyCloud.Domain.Entities;
 
@@ -15,35 +15,36 @@ public class FolderRepository : IFolderRepository
 
     public async Task<Folder?> GetFolderByFolderId(Guid folderId, CancellationToken cancellationToken)
     {
-        return await _context.Folders.FirstOrDefaultAsync(u => u.Id == folderId,
-            cancellationToken);
+        return await _context.Folders.FirstOrDefaultAsync(u => u.Id == folderId, cancellationToken);
     }
 
     public async Task<(List<Domain.Entities.File>, List<Folder>)> GetFilesOrContentAsync(Guid folderId, Guid userId, CancellationToken cancellationToken)
     {
         var folder = await _context.Folders
-               .Include(f => f.Files)
-               .Include(f => f.SubFolders)
-               .FirstOrDefaultAsync(f => f.Id == folderId && f.UserId == userId, cancellationToken);
+            .Include(f => f.Files)
+            .Include(f => f.SubFolders)
+            .FirstOrDefaultAsync(f => f.Id == folderId && f.UserId == userId, cancellationToken);
+
         if (folder == null)
         {
             throw new Exception("Folder not found");
         }
-        return (folder.Files.ToList(), folder.SubFolders.ToList());
+
+        return (folder.Files.ToList(), folder.SubFolders.Where(f => !f.IsTrash).ToList());
     }
 
     public void Add(Folder folder)
     {
         _context.Folders.Add(folder);
     }
-    
+
     public async Task<Folder> GetUserHomeFolder(Guid UserId, CancellationToken cancellationToken)
     {
         var folder = await _context.Folders
             .FirstOrDefaultAsync(f => f.UserId == UserId && f.ParentFolderId == null, cancellationToken);
         return folder;
     }
-    
+
     public async Task<Folder?> GetByIdAndUserIdAsync(Guid folderId, Guid userId, CancellationToken cancellationToken)
     {
         return await _context.Folders
@@ -51,37 +52,30 @@ public class FolderRepository : IFolderRepository
             .FirstOrDefaultAsync(x => x.Id == folderId && x.UserId == userId, cancellationToken);
     }
 
-    public async Task<(bool,string)> SoftDeleteFoldersById(List<Guid> foldersId, Guid userId, CancellationToken cancellationToken)
+    public async Task<bool> IsInTrashAsync(Guid folderId, Guid userId, CancellationToken cancellationToken)
     {
-        
         var folders = await _context.Folders
-            .Where(f => f.UserId == userId && !f.IsDeleted && foldersId.Contains(f.Id))
+            .Where(f => f.UserId == userId)
             .ToListAsync(cancellationToken);
 
-        if (folders.Count != foldersId.Count) return (false, "Not all folders were found");
-        
-        foreach (var folder in folders) folder.SoftDelete();
-        
-        return (true,"Folders successfully deleted");
-            
-    }
+        var byId = folders.ToDictionary(f => f.Id);
 
-    public async Task<(bool,string)> GetFolderAndSubFoldersById(List<Guid> foldersId ,Guid folderId, Guid userId, CancellationToken cancellationToken)
-    {
-        var folder = await _context.Folders.Include(f => f.SubFolders).FirstOrDefaultAsync(f => f.UserId == userId && f.Id == folderId, cancellationToken);
-        
-        if(folder == null) return (false,"Could not find folder");
+        if (!byId.TryGetValue(folderId, out var folder))
+            return false;
 
-        if (folder.ParentFolderId == null) return (false,"You can not delete root folder");
-        
-        foldersId.Add(folder.Id);
+        var visited = new HashSet<Guid>();
+        Folder? current = folder;
 
-        foreach (var subForder in folder.SubFolders)
+        while (current is not null && visited.Add(current.Id))
         {
-            var response = await GetFolderAndSubFoldersById(foldersId, subForder.Id, subForder.UserId, cancellationToken);
-            if(!response.Item1) return  response;
+            if (current.IsTrash || current.IsInTrash)
+                return true;
+
+            current = current.ParentFolderId is Guid parentId && byId.TryGetValue(parentId, out var parent)
+                ? parent
+                : null;
         }
-        
-        return (true,"Folders successfully found");
+
+        return false;
     }
 }
