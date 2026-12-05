@@ -18,6 +18,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REVIEWERS: ${{ vars.PR_REVIEWERS }}
           REVIEWERS_COUNT: ${{ vars.PR_REVIEWERS_COUNT }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
 
@@ -27,7 +28,9 @@ jobs:
 
             SELECTED=$(printf '%s\n' "${REVIEWER_LIST[@]}" | \
               sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | \
-              grep -v '^$' | shuf -n "$COUNT" | \
+              grep -v '^$' | \
+              grep -viFx "$PR_AUTHOR" | \
+              shuf -n "$COUNT" | \
               jq -R . | jq -s '{assignees: .}')
 
             curl --fail-with-body -X POST \
