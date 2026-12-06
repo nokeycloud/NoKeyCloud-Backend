@@ -9,6 +9,7 @@ public interface IFileRepository
     Task<(File file, byte[] content)> GetFileById(Guid fileId, Guid userId, CancellationToken cancellationToken);
 
     Task<byte[]> DownloadFile(File file, CancellationToken cancellationToken);
-    
-    Task<bool> SoftDeleteFileById(Guid fileId, Guid userId, CancellationToken cancellationToken);
+
+    void TransferFile(Guid fileId, Guid userId, Guid parentFolderId, CancellationToken cancellationToken);
+
 }

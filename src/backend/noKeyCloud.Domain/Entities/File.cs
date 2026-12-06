@@ -26,7 +26,7 @@ public class File
     
     public Guid UserId { get; private set; }
     
-    public bool IsDeleted { get; private set; } =  false;
+    public Guid PreviousOwner { get; private set; }
 
     public DateTime? DeletedAt { get; private set; } = null;
     
@@ -61,13 +61,14 @@ public class File
         ParentFolder = parentFolder;
         OwnerUser = user;
     }
-
-    public void SoftDelete()
+    public void TransferToFolder(Guid destinationFolderId, Guid oldParentFolderId)
     {
-        IsDeleted = true;
-        DeletedAt = DateTime.UtcNow;
+        PreviousOwner = ParentFolderId;
+        ParentFolderId = destinationFolderId;
+        
+        UpdatedAt = DateTime.UtcNow;
     }
-    
+
     //EF
     private File()
     {
