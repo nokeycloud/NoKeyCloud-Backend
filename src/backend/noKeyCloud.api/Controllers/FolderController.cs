@@ -92,8 +92,9 @@ public class FolderController : ControllerBase
         }
         var command = new TransferFileOrFolderCommand(
             userId,
-            request.fileIds,
-            request.folderIds,
+            request.fileIds ?? [],
+            request.destinationFolderEncryptedKey,
+            request.folderIds ?? [] ,
             request.destinationFolderId);
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsSuccess)

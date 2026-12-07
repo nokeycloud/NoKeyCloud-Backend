@@ -38,6 +38,7 @@ public class ListContentHandlerTests
                 encryptedKey: Encoding.UTF8.GetBytes("key1"),
                 checksum: Encoding.UTF8.GetBytes("sha1"),
                 parentFolderId: folderId,
+                previousParentFolderId: null,
                 userId: userId
             )
         };
@@ -51,6 +52,7 @@ public class ListContentHandlerTests
                 createdAt: now,
                 updatedAt: now,
                 parentFolderId: parentFolderIdForFolder,
+                previousParentFolderId: null,
                 userId: userId
             )
         };

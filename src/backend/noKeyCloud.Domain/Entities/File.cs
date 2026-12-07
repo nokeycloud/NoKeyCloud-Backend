@@ -26,7 +26,7 @@ public class File
     
     public Guid UserId { get; private set; }
     
-    public Guid PreviousOwner { get; private set; }
+    public Guid? PreviousParentFolderId { get; private set; }
 
     public DateTime? DeletedAt { get; private set; } = null;
     
@@ -40,7 +40,7 @@ public class File
     //Validation
     
     public File(Guid id, byte[] encryptedName, string mimeType, long sizeBytes, string storagePath, byte[] encryptedKey, byte[] checksum,
-        Guid parentFolderId, Guid userId)
+        Guid parentFolderId, Guid userId, Guid? previousParentFolderId)
     {
         Id = id;
         EncryptedName = encryptedName;
@@ -50,8 +50,10 @@ public class File
         EncryptedKey = encryptedKey;
         Checksum = checksum;
         CreatedAt = DateTime.UtcNow;
+
         UpdatedAt = CreatedAt;
         ParentFolderId = parentFolderId;
+        PreviousParentFolderId = previousParentFolderId;
         UserId = userId;
         
     }
@@ -61,12 +63,12 @@ public class File
         ParentFolder = parentFolder;
         OwnerUser = user;
     }
-    public void TransferToFolder(Guid destinationFolderId, Guid oldParentFolderId)
+    public void TransferToFolder(Guid destinationFolderId, Guid oldParentFolderId, byte[] destinationFolderEncryptedKey)
     {
-        PreviousOwner = ParentFolderId;
+        PreviousParentFolderId = oldParentFolderId;
         ParentFolderId = destinationFolderId;
-        
         UpdatedAt = DateTime.UtcNow;
+        EncryptedKey = destinationFolderEncryptedKey;
     }
 
     //EF

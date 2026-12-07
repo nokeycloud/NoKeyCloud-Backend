@@ -56,6 +56,7 @@ public class RegisterUserTests
             KeySalt: KeySalt,
             RecoveryEncryptedMasterKey: RecoveryEncryptedMasterKey,
             RootFolderKey: RootFolderKey,
+            TrashFolderKey: new byte[] { 1, 2, 3 },
             RegisterInviteCode: inviteCode);
 
     private void SetupFirstUserPersist()
@@ -89,7 +90,7 @@ public class RegisterUserTests
     public async Task Handle_FirstUser_ShouldCreateRootFolderWithDeterministicId()
     {
         User? capturedUser = null;
-        Folder? capturedFolder = null;
+        var addedFolders = new List<Folder>();
 
         SetupFirstUserPersist();
         _userRepositoryMock
@@ -97,16 +98,16 @@ public class RegisterUserTests
             .Callback<User>(u => capturedUser = u);
         _folderRepositoryMock
             .Setup(r => r.Add(It.IsAny<Folder>()))
-            .Callback<Folder>(f => capturedFolder = f);
+            .Callback<Folder>(f => addedFolders.Add(f));
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.NotNull(capturedUser);
-        Assert.NotNull(capturedFolder);
 
         var expectedRootFolderId = FolderIdHelper.GenerateRootFolderId(capturedUser!.Id);
-        Assert.Equal(expectedRootFolderId, capturedFolder!.Id);
+        var capturedFolder = addedFolders.Single(f => f.Id == expectedRootFolderId);
+        Assert.Equal(expectedRootFolderId, capturedFolder.Id);
         Assert.Equal(capturedUser.Id, capturedFolder.UserId);
         Assert.Null(capturedFolder.ParentFolderId);
         Assert.Equal(RootFolderKey, capturedFolder.EncryptedKey);
@@ -405,6 +406,7 @@ public class RegisterUserTests
             KeySalt,
             RecoveryEncryptedMasterKey,
             RootFolderKey,
+            null,
             null);
 
         await _handler.Handle(command, CancellationToken.None);

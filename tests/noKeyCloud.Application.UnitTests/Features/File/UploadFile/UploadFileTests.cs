@@ -45,6 +45,7 @@ public class UploadFileTests
             createdAt: now,
             updatedAt: now,
             parentFolderId: null,
+            previousParentFolderId: null,
             userId: userId);
     }
 

@@ -41,6 +41,7 @@ public class GetMeQueryHandlerTests
             createdAt: DateTime.UtcNow,
             updatedAt: DateTime.UtcNow,
             parentFolderId: null,
+            previousParentFolderId: null,
             userId: userId);
 
     [Fact]

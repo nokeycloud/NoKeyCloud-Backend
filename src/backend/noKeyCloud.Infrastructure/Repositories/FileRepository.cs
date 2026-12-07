@@ -89,13 +89,12 @@ public class FileRepository : IFileRepository
         var fileContent = await System.IO.File.ReadAllBytesAsync(fullPath, cancellationToken);
         return fileContent;
     }
-    public void TransferFile(Guid fileId, Guid userId, Guid destinationFolderId, CancellationToken cancellationToken)
+    public void TransferFile(Guid fileId, Guid userId, Guid destinationFolderId, byte[] destinationFolderEncryptedKey, CancellationToken cancellationToken)
     {
         var file = _context.Files.FirstOrDefault(f => f.Id == fileId && f.UserId == userId);
         if (file != null)
         {
-            file.TransferToFolder(destinationFolderId, file.ParentFolderId);
-            _context.Files.Update(file);
+            file.TransferToFolder(destinationFolderId, file.ParentFolderId, destinationFolderEncryptedKey);
         }
     }
 }

@@ -20,4 +20,6 @@ public interface IFolderRepository
     Task<Folder?> GetByIdAndUserIdAsync(Guid folderId, Guid userId, CancellationToken cancellationToken);
     
     Task<(bool,string)> GetFolderAndSubFoldersById(List<Guid> foldersId, Guid folderId, Guid userId, CancellationToken cancellationToken);
+
+    void TransferFolder(Guid folderId, Guid userId, Guid newParentFolderId, byte[] newEncryptedKey, CancellationToken cancellationToken);
 }

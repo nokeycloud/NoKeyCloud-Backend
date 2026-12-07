@@ -5,7 +5,8 @@ using System.Text;
 
 namespace noKeyCloud.Contracts.Folders;
 public record TransferFileOrFolderRequest(
-    IReadOnlyList<Guid> fileIds,
-    IReadOnlyList<Guid> folderIds,
+    IReadOnlyList<Guid>? fileIds,
+    byte[] destinationFolderEncryptedKey,
+    IReadOnlyList<Guid>? folderIds,
     Guid destinationFolderId
     );

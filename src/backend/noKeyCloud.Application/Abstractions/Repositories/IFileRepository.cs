@@ -10,6 +10,6 @@ public interface IFileRepository
 
     Task<byte[]> DownloadFile(File file, CancellationToken cancellationToken);
 
-    void TransferFile(Guid fileId, Guid userId, Guid parentFolderId, CancellationToken cancellationToken);
+    void TransferFile(Guid fileId, Guid userId, Guid parentFolderId, byte[] fileEncryptedKey, CancellationToken cancellationToken);
 
 }

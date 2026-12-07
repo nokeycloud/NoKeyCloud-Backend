@@ -18,7 +18,7 @@ public class Folder
     
     public Guid UserId { get; private set; }
 
-    public Guid PreviousOwner { get; private set; }
+    public Guid? PreviousParentFolderId { get; private set; }
 
     public DateTime? DeletedAt { get; private set; } = null;
     
@@ -38,7 +38,7 @@ public class Folder
     //Validation
 
     public Folder(Guid id, byte[] encryptedName, byte[] encryptedKey, DateTime createdAt, DateTime updatedAt,
-        Guid? parentFolderId, Guid userId)
+        Guid? parentFolderId, Guid? previousParentFolderId, Guid userId)
     {
         Id = id;
         EncryptedName = encryptedName;
@@ -46,9 +46,18 @@ public class Folder
         CreatedAt = createdAt;
         UpdatedAt = updatedAt;
         ParentFolderId = parentFolderId;
+        PreviousParentFolderId = previousParentFolderId;
         UserId = userId;
     }
-    
+
+    public void TransferToFolder(Guid newParentFolderId, byte[] newEncryptedKey)
+    {
+        PreviousParentFolderId = ParentFolderId;
+        ParentFolderId = newParentFolderId;
+        EncryptedKey = newEncryptedKey;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     //EF
     private Folder()
     {

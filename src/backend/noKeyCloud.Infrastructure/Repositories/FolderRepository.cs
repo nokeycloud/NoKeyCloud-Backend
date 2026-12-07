@@ -69,4 +69,13 @@ public class FolderRepository : IFolderRepository
         
         return (true,"Folders successfully found");
     }
+    
+    public void TransferFolder(Guid folderId, Guid userId, Guid newParentFolderId, byte[] newEncryptedKey, CancellationToken cancellationToken)
+    {
+        var folder = _context.Folders.FirstOrDefault(f => f.Id == folderId && f.UserId == userId);
+        if (folder != null)
+        {
+            folder.TransferToFolder(newParentFolderId, newEncryptedKey);
+        }
+    }
 }

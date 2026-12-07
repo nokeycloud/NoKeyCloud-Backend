@@ -11,5 +11,6 @@ public class RegisterUserRequest
     public required byte[] KeySalt { get; set; }
     public required byte[] RecoveryEncryptedMasterKey { get; set; }
     public required byte[] RootFolderKey { get; set; }
+    public required byte[] TrashFolderKey { get; set; }
     public string? RegisterInviteCode { get; set; }
 }
