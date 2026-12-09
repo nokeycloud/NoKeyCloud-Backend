@@ -89,16 +89,12 @@ public class FileRepository : IFileRepository
         var fileContent = await System.IO.File.ReadAllBytesAsync(fullPath, cancellationToken);
         return fileContent;
     }
-
-    public async Task<bool> SoftDeleteFileById(Guid fileId, Guid userId, CancellationToken cancellationToken)
+    public void TransferFile(Guid fileId, Guid userId, Guid destinationFolderId, byte[] destinationFolderEncryptedKey, CancellationToken cancellationToken)
     {
-        var file = await _context.Files.FirstOrDefaultAsync(f => f.Id == fileId && f.UserId == userId, cancellationToken);
-        
-        if(file == null) return  false;
-        
-        file.SoftDelete();
-        
-        return true;
+        var file = _context.Files.FirstOrDefault(f => f.Id == fileId && f.UserId == userId);
+        if (file != null)
+        {
+            file.TransferToFolder(destinationFolderId, file.ParentFolderId, destinationFolderEncryptedKey);
+        }
     }
-
 }

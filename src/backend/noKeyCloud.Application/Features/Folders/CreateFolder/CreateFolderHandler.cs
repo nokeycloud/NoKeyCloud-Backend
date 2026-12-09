@@ -36,6 +36,7 @@ public class CreateFolderHandler(IFolderRepository folderRepository, IUnitOfWork
             createdAt: now,
             updatedAt: now,
             parentFolderId: parentFolderId,
+            previousParentFolderId: null,
             userId: request.UserId
         );
 

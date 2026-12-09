@@ -12,4 +12,5 @@ public record RegisterUserCommand(
     byte[] KeySalt,
     byte[] RecoveryEncryptedMasterKey,
     byte[] RootFolderKey,
+    byte[] TrashFolderKey,
     string? RegisterInviteCode) : IRequest<Result>;
