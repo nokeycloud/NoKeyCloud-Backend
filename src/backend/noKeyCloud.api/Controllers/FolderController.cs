@@ -8,7 +8,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using noKeyCloud.Application.Features.Folders;
 using noKeyCloud.Application.Features.Folders.GetAncestry;
-using noKeyCloud.Application.Features.Folders.TransferFileOrFolder;
+using noKeyCloud.Application.Features.Folders.FolderTransfer;
 
 
 namespace noKeyCloud.api.Controllers;
@@ -83,19 +83,18 @@ public class FolderController : ControllerBase
     }
     [Authorize]
     [HttpPost("transfer")]
-    public async Task<IActionResult> TransferFileOrFolder([FromBody] TransferFileOrFolderRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> TransferFolders([FromBody] TransferFoldersRequest request, CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
         if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
         {
             return Unauthorized("Invalid token claims");
         }
-        var command = new TransferFileOrFolderCommand(
+        var command = new FolderTransferCommand(
             userId,
-            request.fileIds ?? [],
-            request.destinationFolderEncryptedKey,
-            request.folderIds ?? [] ,
-            request.destinationFolderId);
+            request.FolderIds,
+            request.DestinationFolderEncryptedKey,
+            request.DestinationFolderId);
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsSuccess)
         {

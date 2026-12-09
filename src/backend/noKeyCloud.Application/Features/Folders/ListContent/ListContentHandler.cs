@@ -7,7 +7,7 @@ namespace noKeyCloud.Application.Features.Folders.ListContent
 {
     public class ListContentHandler : IRequestHandler<ListContentQuery, Result<ListContentResponse>>
     {
-        public readonly IFolderRepository _FolderRepository;
+        private readonly IFolderRepository _FolderRepository;
         public ListContentHandler(IFolderRepository folderRepository)
         {
             _FolderRepository = folderRepository;

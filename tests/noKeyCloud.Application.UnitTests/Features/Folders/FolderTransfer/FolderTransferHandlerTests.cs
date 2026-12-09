@@ -1,92 +1,22 @@
 using Moq;
 using noKeyCloud.Application.Abstractions.Repositories;
-using noKeyCloud.Application.Features.Folders.TransferFileOrFolder;
+using noKeyCloud.Application.Features.Folders.FolderTransfer;
 using noKeyCloud.Domain.Entities;
 
-namespace noKeyCloud.Application.UnitTests.Features.Folders.TransferFileOrFolder;
+namespace noKeyCloud.Application.UnitTests.Features.Folders.FolderTransfer;
 
-public class TransferFileOrFolderHandlerTests
+public class FolderTransferHandlerTests
 {
     private readonly Mock<IFolderRepository> _folderRepositoryMock;
-    private readonly Mock<IFileRepository> _fileRepositoryMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
-    private readonly TransferFileOrFolderHandler _handler;
+    private readonly FolderTransferHandler _handler;
     private readonly Guid _userId = Guid.NewGuid();
 
-    public TransferFileOrFolderHandlerTests()
+    public FolderTransferHandlerTests()
     {
         _folderRepositoryMock = new Mock<IFolderRepository>();
-        _fileRepositoryMock = new Mock<IFileRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
-        _handler = new TransferFileOrFolderHandler(_folderRepositoryMock.Object, _fileRepositoryMock.Object, _unitOfWorkMock.Object);
-    }
-
-    [Fact]
-    public async Task Handle_WhenFileIsValid_ShouldTransferFileAndSaveChanges()
-    {
-        var destinationId = Guid.NewGuid();
-        var file = CreateFile(_userId, Guid.NewGuid());
-        var command = CreateCommand(_userId, destinationId, fileIds: [file.Id]);
-
-        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
-        SetupFile(file);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.True(result.IsSuccess);
-        _fileRepositoryMock.Verify(x => x.TransferFile(file.Id, _userId, destinationId, It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_WhenFileBelongsToAnotherUser_ShouldFailWithoutSaving()
-    {
-        var destinationId = Guid.NewGuid();
-        var file = CreateFile(Guid.NewGuid(), Guid.NewGuid());
-        var command = CreateCommand(_userId, destinationId, fileIds: [file.Id]);
-
-        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
-        SetupFile(file);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.False(result.IsSuccess);
-        _fileRepositoryMock.Verify(x => x.TransferFile(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_WhenFileIsAlreadyInDestinationFolder_ShouldFail()
-    {
-        var destinationId = Guid.NewGuid();
-        var file = CreateFile(_userId, destinationId);
-        var command = CreateCommand(_userId, destinationId, fileIds: [file.Id]);
-
-        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
-        SetupFile(file);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.False(result.IsSuccess);
-        _fileRepositoryMock.Verify(x => x.TransferFile(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_WhenDestinationFolderBelongsToAnotherUser_ShouldFailWithoutSaving()
-    {
-        var destinationId = Guid.NewGuid();
-        var file = CreateFile(_userId, Guid.NewGuid());
-        var command = CreateCommand(_userId, destinationId, fileIds: [file.Id]);
-
-        SetupDestinationFolder(CreateFolder(Guid.NewGuid(), null, destinationId));
-        SetupFile(file);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.False(result.IsSuccess);
-        _fileRepositoryMock.Verify(x => x.TransferFile(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _handler = new FolderTransferHandler(_folderRepositoryMock.Object, _unitOfWorkMock.Object);
     }
 
     [Fact]
@@ -94,7 +24,7 @@ public class TransferFileOrFolderHandlerTests
     {
         var destinationId = Guid.NewGuid();
         var folder = CreateFolder(_userId, Guid.NewGuid());
-        var command = CreateCommand(_userId, destinationId, folderIds: [folder.Id]);
+        var command = CreateCommand(_userId, destinationId, [folder.Id]);
 
         SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
         SetupFolder(folder);
@@ -107,10 +37,102 @@ public class TransferFileOrFolderHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WhenNoFoldersSelected_ShouldFailWithoutSaving()
+    {
+        var command = CreateCommand(_userId, Guid.NewGuid(), []);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenDestinationKeyIsEmpty_ShouldFailWithoutSaving()
+    {
+        var folder = CreateFolder(_userId, Guid.NewGuid());
+        var command = new FolderTransferCommand(_userId, [folder.Id], Array.Empty<byte>(), Guid.NewGuid());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenFolderIsRoot_ShouldFailWithoutSaving()
+    {
+        var destinationId = Guid.NewGuid();
+        var root = CreateFolder(_userId, null);
+        var command = CreateCommand(_userId, destinationId, [root.Id]);
+
+        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
+        SetupFolder(root);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenFolderBelongsToAnotherUser_ShouldFailWithoutSaving()
+    {
+        var destinationId = Guid.NewGuid();
+        var folder = CreateFolder(Guid.NewGuid(), Guid.NewGuid());
+        var command = CreateCommand(_userId, destinationId, [folder.Id]);
+
+        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
+        SetupFolder(folder);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenFolderIsAlreadyInDestinationFolder_ShouldFailWithoutSaving()
+    {
+        var destinationId = Guid.NewGuid();
+        var folder = CreateFolder(_userId, destinationId);
+        var command = CreateCommand(_userId, destinationId, [folder.Id]);
+
+        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
+        SetupFolder(folder);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenDestinationFolderBelongsToAnotherUser_ShouldFailWithoutSaving()
+    {
+        var destinationId = Guid.NewGuid();
+        var folder = CreateFolder(_userId, Guid.NewGuid());
+        var command = CreateCommand(_userId, destinationId, [folder.Id]);
+
+        SetupDestinationFolder(CreateFolder(Guid.NewGuid(), null, destinationId));
+        SetupFolder(folder);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_WhenFolderIsMovedIntoItself_ShouldFailWithoutSaving()
     {
         var folder = CreateFolder(_userId, Guid.NewGuid());
-        var command = CreateCommand(_userId, folder.Id, folderIds: [folder.Id]);
+        var command = CreateCommand(_userId, folder.Id, [folder.Id]);
 
         SetupDestinationFolder(folder);
         SetupFolder(folder);
@@ -127,7 +149,7 @@ public class TransferFileOrFolderHandlerTests
     {
         var folder = CreateFolder(_userId, Guid.NewGuid());
         var child = CreateFolder(_userId, folder.Id);
-        var command = CreateCommand(_userId, child.Id, folderIds: [folder.Id]);
+        var command = CreateCommand(_userId, child.Id, [folder.Id]);
 
         SetupDestinationFolder(child);
         SetupFolder(folder);
@@ -148,7 +170,7 @@ public class TransferFileOrFolderHandlerTests
         var folder = CreateFolder(_userId, Guid.NewGuid());
         var middle = CreateFolder(_userId, folder.Id);
         var deep = CreateFolder(_userId, middle.Id);
-        var command = CreateCommand(_userId, deep.Id, folderIds: [folder.Id]);
+        var command = CreateCommand(_userId, deep.Id, [folder.Id]);
 
         SetupDestinationFolder(deep);
         SetupFolder(folder);
@@ -167,15 +189,15 @@ public class TransferFileOrFolderHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenSecondFileIsNotFound_ShouldNotSaveAnyChanges()
+    public async Task Handle_WhenSecondFolderIsNotFound_ShouldNotSaveAnyChanges()
     {
         var destinationId = Guid.NewGuid();
-        var validFile = CreateFile(_userId, Guid.NewGuid());
-        var missingFileId = Guid.NewGuid();
-        var command = CreateCommand(_userId, destinationId, fileIds: [validFile.Id, missingFileId]);
+        var validFolder = CreateFolder(_userId, Guid.NewGuid());
+        var missingFolderId = Guid.NewGuid();
+        var command = CreateCommand(_userId, destinationId, [validFolder.Id, missingFolderId]);
 
         SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
-        SetupFile(validFile);
+        SetupFolder(validFolder);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -187,11 +209,11 @@ public class TransferFileOrFolderHandlerTests
     public async Task Handle_WhenSaveChangesFails_ShouldReturnFailure()
     {
         var destinationId = Guid.NewGuid();
-        var file = CreateFile(_userId, Guid.NewGuid());
-        var command = CreateCommand(_userId, destinationId, fileIds: [file.Id]);
+        var folder = CreateFolder(_userId, Guid.NewGuid());
+        var command = CreateCommand(_userId, destinationId, [folder.Id]);
 
         SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
-        SetupFile(file);
+        SetupFolder(folder);
         _unitOfWorkMock
             .Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("Database is down"));
@@ -216,30 +238,13 @@ public class TransferFileOrFolderHandlerTests
             .ReturnsAsync(folder);
     }
 
-    private void SetupFile(noKeyCloud.Domain.Entities.File file)
-    {
-        _fileRepositoryMock
-            .Setup(x => x.GetFileById(file.Id, _userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((file, Array.Empty<byte>()));
-    }
-
     private static Folder CreateFolder(Guid userId, Guid? parentFolderId, Guid? id = null)
     {
         return new Folder(id ?? Guid.NewGuid(), Array.Empty<byte>(), Array.Empty<byte>(), DateTime.UtcNow, DateTime.UtcNow, parentFolderId, null, userId);
     }
 
-    private static noKeyCloud.Domain.Entities.File CreateFile(Guid userId, Guid parentFolderId)
+    private static FolderTransferCommand CreateCommand(Guid userId, Guid destinationFolderId, IReadOnlyList<Guid> folderIds)
     {
-        return new noKeyCloud.Domain.Entities.File(Guid.NewGuid(), Array.Empty<byte>(), "text/plain", 0, "path", Array.Empty<byte>(), Array.Empty<byte>(), parentFolderId, userId, null);
-    }
-
-    private static TransferFileOrFolderCommand CreateCommand(Guid userId, Guid destinationFolderId, IReadOnlyList<Guid>? fileIds = null, IReadOnlyList<Guid>? folderIds = null)
-    {
-        return new TransferFileOrFolderCommand(
-            userId,
-            fileIds ?? Array.Empty<Guid>(),
-            new byte[] { 1, 2, 3 },
-            folderIds ?? Array.Empty<Guid>(),
-            destinationFolderId);
+        return new FolderTransferCommand(userId, folderIds, new byte[] { 1, 2, 3 }, destinationFolderId);
     }
 }
