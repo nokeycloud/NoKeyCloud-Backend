@@ -26,4 +26,15 @@ public class MasterKeyWrapRepository(DataContext context) : IMasterKeyWrapReposi
     {
         context.MasterKeyWraps.Update(masterKeyWrap);
     }
+
+    public async Task<IReadOnlyList<MasterKeyWrap>> GetAllByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.MasterKeyWraps.Where(w => w.UserId == userId).ToListAsync(cancellationToken);
+    }
+
+    public async Task<MasterKeyWrap?> GetByIdAndUserIdAsync(Guid masterKeyWrapId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.MasterKeyWraps.FirstOrDefaultAsync(w => w.Id == masterKeyWrapId && w.UserId == userId,
+            cancellationToken);
+    }
 }
