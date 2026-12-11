@@ -4,7 +4,7 @@ on:
   pull_request:
     branches:
       - main
-    types: [opened, synchronize, reopened]
+    types: [opened]
 
 jobs:
   auto-assign:
@@ -25,39 +25,18 @@ jobs:
             IFS=',' read -ra REVIEWER_LIST <<< "$REVIEWERS"
 
             COUNT=${REVIEWERS_COUNT:-1}
-            API_URL="https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assignees"
-            CURRENT=$(curl --fail-with-body -s \
+
+            SELECTED=$(printf '%s\n' "${REVIEWER_LIST[@]}" | \
+              sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | \
+              grep -v '^$' | \
+              grep -viFx "$PR_AUTHOR" | \
+              shuf -n "$COUNT" | \
+              jq -R . | jq -s '{assignees: .}')
+
+            curl --fail-with-body -X POST \
               -H "Authorization: token $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github.v3+json" \
-              "$API_URL")
-            ASSIGNED_COUNT=$(jq 'length' <<< "$CURRENT")
-            REMAINING=$((COUNT - ASSIGNED_COUNT))
-
-            if [ "$REMAINING" -gt 0 ]; then
-              EXISTING_LOGINS=$(jq -r '.[].login' <<< "$CURRENT")
-              CANDIDATES=()
-
-              for reviewer in "${REVIEWER_LIST[@]}"; do
-                reviewer=$(sed 's/^[[:space:]]*//;s/[[:space:]]*$//' <<< "$reviewer")
-                [ -z "$reviewer" ] && continue
-                [ "${reviewer,,}" = "${PR_AUTHOR,,}" ] && continue
-                if ! grep -Fxiq -- "$reviewer" <<< "$EXISTING_LOGINS" && \
-                  ! printf '%s\n' "${CANDIDATES[@]}" | grep -Fxiq -- "$reviewer"; then
-                  CANDIDATES+=("$reviewer")
-                fi
-              done
-
-              if [ "${#CANDIDATES[@]}" -gt 0 ]; then
-                SELECTED=$(printf '%s\n' "${CANDIDATES[@]}" | \
-                  shuf -n "$REMAINING" | \
-                  jq -R . | jq -s '{assignees: .}')
-
-                curl --fail-with-body -X POST \
-                  -H "Authorization: token $GITHUB_TOKEN" \
-                  -H "Accept: application/vnd.github.v3+json" \
-                  "$API_URL" \
-                  -d "$SELECTED"
-              fi
-            fi
+              "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assignees" \
+              -d "$SELECTED"
 
           fi
