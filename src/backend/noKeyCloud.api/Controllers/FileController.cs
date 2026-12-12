@@ -114,7 +114,7 @@ public class FileController : ControllerBase
         var command = new FileTransferCommand(
             userId,
             request.FileIds,
-            request.DestinationFolderEncryptedKey,
+            request.EncryptedKeys,
             request.DestinationFolderId);
 
         var result = await _mediator.Send(command);

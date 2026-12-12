@@ -15,9 +15,9 @@ public class FolderTransferHandler(IFolderRepository folderRepository, IUnitOfWo
             {
                 return Result<TransferFoldersResponse>.Failure("No folders selected");
             }
-            if (request.DestinationFolderEncryptedKey.Length == 0)
+            if (request.EncryptedKeys.Count != request.FolderIds.Count)
             {
-                return Result<TransferFoldersResponse>.Failure("Destination folder encrypted key is required");
+                return Result<TransferFoldersResponse>.Failure("One encrypted key is required for each folder");
             }
 
             var destinationFolder = await folderRepository.GetFolderByFolderId(request.DestinationFolderId, cancellationToken);
@@ -26,8 +26,9 @@ public class FolderTransferHandler(IFolderRepository folderRepository, IUnitOfWo
                 return Result<TransferFoldersResponse>.Failure("Destination folder not found or is deleted");
             }
 
-            foreach (var folderId in request.FolderIds)
+            for (int i = 0; i < request.FolderIds.Count; i++)
             {
+                var folderId = request.FolderIds[i];
                 var folder = await folderRepository.GetFolderByFolderId(folderId, cancellationToken);
                 if (folder == null)
                 {
@@ -50,7 +51,7 @@ public class FolderTransferHandler(IFolderRepository folderRepository, IUnitOfWo
                     return Result<TransferFoldersResponse>.Failure($"Can't transfer folder with {folderId} because it would create a circular reference");
                 }
 
-                folderRepository.TransferFolder(folderId, request.UserId, request.DestinationFolderId, request.DestinationFolderEncryptedKey, cancellationToken);
+                folderRepository.TransferFolder(folderId, request.UserId, request.DestinationFolderId, request.EncryptedKeys[i], cancellationToken);
             }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -50,16 +50,54 @@ public class FileTransferHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenDestinationKeyIsEmpty_ShouldFailWithoutSaving()
+    public async Task Handle_WhenEncryptedKeysAreEmpty_ShouldFailWithoutSaving()
     {
         var file = CreateFile(_userId, Guid.NewGuid());
-        var command = new FileTransferCommand(_userId, [file.Id], Array.Empty<byte>(), Guid.NewGuid());
+        var command = new FileTransferCommand(_userId, [file.Id], [], Guid.NewGuid());
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         _fileRepositoryMock.Verify(x => x.TransferFile(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task Handle_WhenEncryptedKeyCountDoesNotMatchFileCount_ShouldFailWithoutSaving(int keyCount)
+    {
+        var fileIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        var keys = Enumerable.Range(0, keyCount).Select(_ => new byte[] { 1, 2, 3 }).ToList();
+        var command = new FileTransferCommand(_userId, fileIds, keys, Guid.NewGuid());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _fileRepositoryMock.Verify(x => x.TransferFile(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenMultipleFilesAreValid_ShouldTransferEachFileWithItsOwnKey()
+    {
+        var destinationId = Guid.NewGuid();
+        var firstFile = CreateFile(_userId, Guid.NewGuid());
+        var secondFile = CreateFile(_userId, Guid.NewGuid());
+        var firstKey = new byte[] { 1, 1, 1 };
+        var secondKey = new byte[] { 2, 2, 2 };
+        var command = new FileTransferCommand(_userId, [firstFile.Id, secondFile.Id], [firstKey, secondKey], destinationId);
+
+        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
+        SetupFile(firstFile);
+        SetupFile(secondFile);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _fileRepositoryMock.Verify(x => x.TransferFile(firstFile.Id, _userId, destinationId, It.Is<byte[]>(k => k.SequenceEqual(firstKey)), It.IsAny<CancellationToken>()), Times.Once);
+        _fileRepositoryMock.Verify(x => x.TransferFile(secondFile.Id, _userId, destinationId, It.Is<byte[]>(k => k.SequenceEqual(secondKey)), It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -175,6 +213,7 @@ public class FileTransferHandlerTests
 
     private static FileTransferCommand CreateCommand(Guid userId, Guid destinationFolderId, IReadOnlyList<Guid> fileIds)
     {
-        return new FileTransferCommand(userId, fileIds, new byte[] { 1, 2, 3 }, destinationFolderId);
+        var encryptedKeys = fileIds.Select(_ => new byte[] { 1, 2, 3 }).ToList();
+        return new FileTransferCommand(userId, fileIds, encryptedKeys, destinationFolderId);
     }
 }

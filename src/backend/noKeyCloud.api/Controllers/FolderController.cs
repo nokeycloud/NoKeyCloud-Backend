@@ -93,7 +93,7 @@ public class FolderController : ControllerBase
         var command = new FolderTransferCommand(
             userId,
             request.FolderIds,
-            request.DestinationFolderEncryptedKey,
+            request.EncryptedKeys,
             request.DestinationFolderId);
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsSuccess)

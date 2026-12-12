@@ -48,16 +48,54 @@ public class FolderTransferHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenDestinationKeyIsEmpty_ShouldFailWithoutSaving()
+    public async Task Handle_WhenEncryptedKeysAreEmpty_ShouldFailWithoutSaving()
     {
         var folder = CreateFolder(_userId, Guid.NewGuid());
-        var command = new FolderTransferCommand(_userId, [folder.Id], Array.Empty<byte>(), Guid.NewGuid());
+        var command = new FolderTransferCommand(_userId, [folder.Id], [], Guid.NewGuid());
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task Handle_WhenEncryptedKeyCountDoesNotMatchFolderCount_ShouldFailWithoutSaving(int keyCount)
+    {
+        var folderIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        var keys = Enumerable.Range(0, keyCount).Select(_ => new byte[] { 1, 2, 3 }).ToList();
+        var command = new FolderTransferCommand(_userId, folderIds, keys, Guid.NewGuid());
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenMultipleFoldersAreValid_ShouldTransferEachFolderWithItsOwnKey()
+    {
+        var destinationId = Guid.NewGuid();
+        var firstFolder = CreateFolder(_userId, Guid.NewGuid());
+        var secondFolder = CreateFolder(_userId, Guid.NewGuid());
+        var firstKey = new byte[] { 1, 1, 1 };
+        var secondKey = new byte[] { 2, 2, 2 };
+        var command = new FolderTransferCommand(_userId, [firstFolder.Id, secondFolder.Id], [firstKey, secondKey], destinationId);
+
+        SetupDestinationFolder(CreateFolder(_userId, null, destinationId));
+        SetupFolder(firstFolder);
+        SetupFolder(secondFolder);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(firstFolder.Id, _userId, destinationId, It.Is<byte[]>(k => k.SequenceEqual(firstKey)), It.IsAny<CancellationToken>()), Times.Once);
+        _folderRepositoryMock.Verify(x => x.TransferFolder(secondFolder.Id, _userId, destinationId, It.Is<byte[]>(k => k.SequenceEqual(secondKey)), It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -245,6 +283,7 @@ public class FolderTransferHandlerTests
 
     private static FolderTransferCommand CreateCommand(Guid userId, Guid destinationFolderId, IReadOnlyList<Guid> folderIds)
     {
-        return new FolderTransferCommand(userId, folderIds, new byte[] { 1, 2, 3 }, destinationFolderId);
+        var encryptedKeys = folderIds.Select(_ => new byte[] { 1, 2, 3 }).ToList();
+        return new FolderTransferCommand(userId, folderIds, encryptedKeys, destinationFolderId);
     }
 }

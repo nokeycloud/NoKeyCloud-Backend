@@ -15,9 +15,9 @@ public class FileTransferHandler(IFolderRepository folderRepository, IFileReposi
             {
                 return Result<TransferFilesResponse>.Failure("No files selected");
             }
-            if (request.DestinationFolderEncryptedKey.Length == 0)
+            if (request.EncryptedKeys.Count != request.FileIds.Count)
             {
-                return Result<TransferFilesResponse>.Failure("Destination folder encrypted key is required");
+                return Result<TransferFilesResponse>.Failure("One encrypted key is required for each file");
             }
 
             var destinationFolder = await folderRepository.GetFolderByFolderId(request.DestinationFolderId, cancellationToken);
@@ -26,8 +26,9 @@ public class FileTransferHandler(IFolderRepository folderRepository, IFileReposi
                 return Result<TransferFilesResponse>.Failure("Destination folder not found or is deleted");
             }
 
-            foreach (var fileId in request.FileIds)
+            for (int i = 0; i < request.FileIds.Count; i++)
             {
+                var fileId = request.FileIds[i];
                 var file = await fileRepository.GetFileById(fileId, request.UserId, cancellationToken);
                 if (file.file == null)
                 {
@@ -42,7 +43,7 @@ public class FileTransferHandler(IFolderRepository folderRepository, IFileReposi
                     return Result<TransferFilesResponse>.Failure($"File with ID {fileId} is already in this folder");
                 }
 
-                fileRepository.TransferFile(fileId, request.UserId, request.DestinationFolderId, request.DestinationFolderEncryptedKey, cancellationToken);
+                fileRepository.TransferFile(fileId, request.UserId, request.DestinationFolderId, request.EncryptedKeys[i], cancellationToken);
             }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
