@@ -7,5 +7,5 @@ namespace noKeyCloud.Application.Features.Files.FileTransfer;
 public record FileTransferCommand(
     Guid UserId,
     IReadOnlyList<Guid> FileIds,
-    byte[] DestinationFolderEncryptedKey,
+    IReadOnlyList<byte[]> EncryptedKeys,
     Guid DestinationFolderId) : IRequest<Result<TransferFilesResponse>>;

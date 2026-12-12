@@ -35,7 +35,7 @@ public class FolderTransferHandler(IFolderRepository folderRepository, IUnitOfWo
                 }
                 if (folder.UserId != request.UserId)
                 {
-                    return Result<TransferFoldersResponse>.Failure($"Can't transfer folder with {folderId} because you are not the owner");
+                    return Result<TransferFoldersResponse>.Failure($"Folder with ID {folderId} not found or is deleted");
                 }
                 if (folder.ParentFolderId == null)
                 {

@@ -2,5 +2,5 @@ namespace noKeyCloud.Contracts.File;
 
 public record TransferFilesRequest(
     IReadOnlyList<Guid> FileIds,
-    byte[] DestinationFolderEncryptedKey,
+    IReadOnlyList<byte[]> EncryptedKeys,
     Guid DestinationFolderId);

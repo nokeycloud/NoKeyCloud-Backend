@@ -35,7 +35,7 @@ public class FileTransferHandler(IFolderRepository folderRepository, IFileReposi
                 }
                 if (file.file.UserId != request.UserId)
                 {
-                    return Result<TransferFilesResponse>.Failure($"Can't transfer file with {fileId} because you are not the owner");
+                    return Result<TransferFilesResponse>.Failure($"File with ID {fileId} not found or is deleted");
                 }
                 if (file.file.ParentFolderId == request.DestinationFolderId)
                 {
