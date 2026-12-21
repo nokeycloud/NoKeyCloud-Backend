@@ -1,18 +1,19 @@
+using Microsoft.AspNetCore.WebUtilities;
 using Moq;
 using noKeyCloud.Infrastructure.Services;
 using StackExchange.Redis;
 
 namespace noKeyCloud.Application.UnitTests.Features.Services;
 
-public class RefreshTokenProviderTests
+public class RedisRefreshTokenProviderTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly Dictionary<string, string> _strings = new();
     private readonly Dictionary<string, HashSet<string>> _sets = new();
-    private readonly RefreshTokenProvider _provider;
+    private readonly RedisRefreshTokenProvider _provider;
 
-    public RefreshTokenProviderTests()
+    public RedisRefreshTokenProviderTests()
     {
         var dbMock = new Mock<IDatabase>();
         var redisMock = new Mock<IConnectionMultiplexer>();
@@ -71,7 +72,7 @@ public class RefreshTokenProviderTests
             .Setup(db => db.KeyExpireAsync(It.IsAny<RedisKey>(), It.IsAny<TimeSpan?>(), It.IsAny<ExpireWhen>(), It.IsAny<CommandFlags>()))
             .ReturnsAsync(true);
 
-        _provider = new RefreshTokenProvider(redisMock.Object);
+        _provider = new RedisRefreshTokenProvider(redisMock.Object);
     }
 
     private static string UserSessionsKey(Guid userId) => $"UserRefreshSessions:{userId}";
@@ -81,8 +82,13 @@ public class RefreshTokenProviderTests
     public void GenerateRefreshToken_ShouldReturnNonEmptyBase64()
     {
         var token = _provider.GenerateRefreshToken();
+
         Assert.False(string.IsNullOrWhiteSpace(token));
-        var bytes = Convert.FromBase64String(token);
+        Assert.DoesNotContain("+", token);
+        Assert.DoesNotContain("/", token);
+        Assert.DoesNotContain("=", token);
+
+        var bytes = WebEncoders.Base64UrlDecode(token);
         Assert.Equal(32, bytes.Length);
     }
 

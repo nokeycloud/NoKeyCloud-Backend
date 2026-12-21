@@ -1,12 +1,13 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
 using noKeyCloud.Application.Abstractions.Services;
 using noKeyCloud.Application.Security.Models;
 using StackExchange.Redis;
 
 namespace noKeyCloud.Infrastructure.Services;
 
-public class RefreshTokenProvider(IConnectionMultiplexer redis) : IRefreshTokenProvider
+public class RedisRefreshTokenProvider(IConnectionMultiplexer redis) : IRefreshTokenProvider
 {
     private const string TokenKeyPrefix = "RefreshToken";
     private const string LookupKeyPrefix = "RefreshTokenLookup";
@@ -19,7 +20,7 @@ public class RefreshTokenProvider(IConnectionMultiplexer redis) : IRefreshTokenP
         var randomNumber = new byte[32];
         using var rng = RandomNumberGenerator.Create();
         rng.GetBytes(randomNumber);
-        return Convert.ToBase64String(randomNumber);
+        return WebEncoders.Base64UrlEncode(randomNumber);
     }
 
     private static string HashToken(string rawToken)
