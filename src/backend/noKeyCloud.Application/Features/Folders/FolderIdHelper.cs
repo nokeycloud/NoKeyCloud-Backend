@@ -13,4 +13,12 @@ public static class FolderIdHelper
         Array.Copy(hash, guidBytes, guidBytes.Length);
         return new Guid(guidBytes);
     }
+
+    public static Guid GenerateTrashFolderId(Guid userId)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{userId}:trash"));
+        var guidBytes = new byte[16];
+        Array.Copy(hash, guidBytes, guidBytes.Length);
+        return new Guid(guidBytes);
+    }
 }

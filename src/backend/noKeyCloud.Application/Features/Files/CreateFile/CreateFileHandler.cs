@@ -36,7 +36,7 @@ public class CreateFileHandler(IFileRepository fileRepository, IUserRepository u
         try
         {
             var file = new File(fileId, request.FileName, request.MimeType, fileSize, "/", request.EncryptedKey, request.Checksum,
-                folderId, userId);
+                folderId, userId, null);
 
             file.InitAdditionalData(folder, user);
 

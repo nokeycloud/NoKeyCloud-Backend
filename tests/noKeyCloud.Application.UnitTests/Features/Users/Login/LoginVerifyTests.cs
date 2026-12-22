@@ -77,6 +77,7 @@ public class LoginVerifyTests
             createdAt: now,
             updatedAt: now,
             parentFolderId: null,
+            previousParentFolderId: null,
             userId: userId);
     }
 
