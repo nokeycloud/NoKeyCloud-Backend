@@ -40,7 +40,8 @@ public class DownloadFileTests
             encryptedKey,
             checksum,
             parentFolderId,
-            userId);
+            userId,
+            previousParentFolderId: null);
 
         _fileRepositoryMock
             .Setup(repo => repo.GetFileById(fileId, userId, It.IsAny<CancellationToken>()))
