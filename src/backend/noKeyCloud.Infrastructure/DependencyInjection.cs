@@ -24,19 +24,54 @@ public static class DependencyInjection
 
         // Register infrastructure services and repositories
 
-        var redisConnectionString = Environment.GetEnvironmentVariable("REDIS_HOST");
-        if (string.IsNullOrWhiteSpace(redisConnectionString))
+        var cacheProvider = Environment.GetEnvironmentVariable("CACHE_PROVIDER");
+
+        if (string.IsNullOrWhiteSpace(cacheProvider))
         {
-            throw new InvalidOperationException(
-                "Required environment variable 'REDIS_HOST' is missing.");
+            throw new InvalidOperationException("Required environment variable 'CACHE_PROVIDER' is missing.");
         }
 
-        services.AddStackExchangeRedisCache(options =>
+        if (cacheProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
-            options.Configuration = redisConnectionString;
-        });
+            var redisConnectionString = Environment.GetEnvironmentVariable("REDIS_HOST");
 
-        services.AddSingleton<IConnectionMultiplexer>(ConnectionMultiplexer.Connect(redisConnectionString)); //TODO: if can't connect, switch to inMemoryCache and print warning
+            if (string.IsNullOrWhiteSpace(redisConnectionString))
+            {
+                throw new InvalidOperationException("Required environment variable 'REDIS_HOST' is missing.");
+            }
+
+            try
+            {
+                var redis = ConnectionMultiplexer.Connect(redisConnectionString);
+
+                services.AddSingleton<IConnectionMultiplexer>(redis);
+
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisConnectionString;
+                });
+
+                services.AddScoped<IRefreshTokenProvider, RedisRefreshTokenProvider>();
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine("WARNING: Redis connection failed. Switching to in-memory cache.");
+
+                services.AddDistributedMemoryCache();
+
+                services.AddSingleton<IRefreshTokenProvider, MemoryRefreshTokenProvider>();
+            }
+        }
+        else if (cacheProvider.Equals("Memory", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddDistributedMemoryCache();
+
+            services.AddSingleton<IRefreshTokenProvider, MemoryRefreshTokenProvider>();
+        }
+        else
+        {
+            throw new InvalidOperationException($"Unsupported CACHE_PROVIDER value: '{cacheProvider}'. Use 'Redis' or 'Memory'.");
+        }
 
         services.AddScoped<IFolderRepository, FolderRepository>();
         
@@ -49,8 +84,6 @@ public static class DependencyInjection
         services.AddScoped<IFileRepository, FileRepository>();
 
         services.AddScoped<IRegisterInviteRepository, RegisterInviteRepository>();
-
-        services.AddScoped<IRefreshTokenProvider, RefreshTokenProvider>();
         
         services.AddScoped<IOpaqueAuthService, OpaqueAuthService>();
         
@@ -62,7 +95,7 @@ public static class DependencyInjection
         
         services.Configure<UploadCleanupOptions>(config.GetSection(UploadCleanupOptions.SectionName));
         
-        services.AddSingleton<IUploadSessionStore, RedisUploadSessionStore>();
+        services.AddSingleton<IUploadSessionStore, CacheUploadSessionStore>();
         
         services.AddHostedService<TempFileCleanupService>();
         

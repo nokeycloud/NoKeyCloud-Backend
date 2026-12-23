@@ -1,10 +1,11 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+﻿
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using Moq;
 using noKeyCloud.Application.Configuration;
 using noKeyCloud.Infrastructure.Services;
-using StackExchange.Redis;
 
 namespace noKeyCloud.Application.UnitTests.Features.Services;
 
@@ -14,17 +15,16 @@ public class JwtProviderTests
 
     private const int MaxLifetimeMinutes = 15;
 
-    private readonly Mock<IDatabase> _dbMock;
-    private readonly Mock<IConnectionMultiplexer> _multiplexerMock;
+    private readonly Mock<IDistributedCache> _cacheMock;
     private readonly JwtProvider _service;
 
     public JwtProviderTests()
     {
-        _dbMock = new Mock<IDatabase>();
-        _multiplexerMock = new Mock<IConnectionMultiplexer>();
-        _multiplexerMock
-            .Setup(m => m.GetDatabase(It.IsAny<int>(), It.IsAny<object>()))
-            .Returns(_dbMock.Object);
+        _cacheMock = new Mock<IDistributedCache>();
+
+        _cacheMock
+            .Setup(m => m.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((byte[]?)null);
 
         _service = CreateSut(accessTokenLifetimeMinutes: MaxLifetimeMinutes);
     }
@@ -34,7 +34,7 @@ public class JwtProviderTests
         int accessTokenLifetimeMinutes = MaxLifetimeMinutes)
     {
         return new JwtProvider(
-            _multiplexerMock.Object,
+            _cacheMock.Object,
             Options.Create(CreateJwtOptions(secretKey, accessTokenLifetimeMinutes)));
     }
 
@@ -131,79 +131,48 @@ public class JwtProviderTests
     [Fact]
     public async Task RevokeAsync_StoresKeyWithExpectedTtl()
     {
-        TimeSpan? capturedTtl = null;
+        DistributedCacheEntryOptions? capturedOptions = null;
 
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, When, CommandFlags>(
-                (_, _, ttl, _, _) => capturedTtl = ttl)
-            .ReturnsAsync(true);
-
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<bool>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, bool, When, CommandFlags>(
-                (_, _, ttl, _, _, _) => capturedTtl = ttl)
-            .ReturnsAsync(true);
+        _cacheMock
+            .Setup(d => d.SetAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<DistributedCacheEntryOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<string, byte[], DistributedCacheEntryOptions, CancellationToken>((_, _, options, _) => capturedOptions = options)
+            .Returns(Task.CompletedTask);
 
         await _service.RevokeAsync("abc123", TimeSpan.FromMinutes(5), Ct);
 
-        Assert.Equal(TimeSpan.FromMinutes(5), capturedTtl);
+        Assert.NotNull(capturedOptions);
+        Assert.Equal(TimeSpan.FromMinutes(5), capturedOptions.AbsoluteExpirationRelativeToNow);
     }
 
     [Fact]
-    public async Task RevokeAsync_UsesExpectedRedisKey()
+    public async Task RevokeAsync_UsesExpectedCacheKey()
     {
-        RedisKey capturedKey = default;
+        string? capturedKey = null;
 
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, When, CommandFlags>(
-                (key, _, _, _, _) => capturedKey = key)
-            .ReturnsAsync(true);
-
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<bool>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, bool, When, CommandFlags>(
-                (key, _, _, _, _, _) => capturedKey = key)
-            .ReturnsAsync(true);
+        _cacheMock
+            .Setup(d => d.SetAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<DistributedCacheEntryOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<string, byte[], DistributedCacheEntryOptions, CancellationToken>((key, _, _, _) => capturedKey = key)
+            .Returns(Task.CompletedTask);
 
         await _service.RevokeAsync("abc123", TimeSpan.FromMinutes(5), Ct);
 
-        Assert.Equal("jwt-denylist:abc123", capturedKey.ToString());
+        Assert.Equal("jwt-denylist:abc123", capturedKey);
     }
 
     [Fact]
     public async Task RevokeAsync_CapsTtlAtConfiguredMaxLifetime()
     {
-        TimeSpan? capturedTtl = null;
+        DistributedCacheEntryOptions? capturedOptions = null;
 
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, When, CommandFlags>(
-                (_, _, ttl, _, _) => capturedTtl = ttl)
-            .ReturnsAsync(true);
-
-        _dbMock
-            .Setup(d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<bool>(), It.IsAny<When>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, RedisValue, TimeSpan?, bool, When, CommandFlags>(
-                (_, _, ttl, _, _, _) => capturedTtl = ttl)
-            .ReturnsAsync(true);
+        _cacheMock
+            .Setup(d => d.SetAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<DistributedCacheEntryOptions>(), It.IsAny<CancellationToken>()))
+            .Callback<string, byte[], DistributedCacheEntryOptions, CancellationToken>((_, _, options, _) => capturedOptions = options)
+            .Returns(Task.CompletedTask);
 
         await _service.RevokeAsync("abc", TimeSpan.FromHours(10), Ct);
 
-        Assert.Equal(TimeSpan.FromMinutes(MaxLifetimeMinutes), capturedTtl);
+        Assert.NotNull(capturedOptions);
+        Assert.Equal(TimeSpan.FromMinutes(MaxLifetimeMinutes), capturedOptions.AbsoluteExpirationRelativeToNow);
     }
 
     [Fact]
@@ -211,15 +180,14 @@ public class JwtProviderTests
     {
         await _service.RevokeAsync("abc", TimeSpan.Zero, Ct);
 
-        VerifyNoStringSetCalls();
+        VerifyNoSetCalls();
     }
 
     [Fact]
     public async Task RevokeAsync_WithNegativeTtl_DoesNotWrite()
     {
         await _service.RevokeAsync("abc", TimeSpan.FromMinutes(-1), Ct);
-
-        VerifyNoStringSetCalls();
+        VerifyNoSetCalls();
     }
 
     [Theory]
@@ -229,16 +197,15 @@ public class JwtProviderTests
     public async Task RevokeAsync_WithNullOrWhitespaceJti_DoesNotWrite(string? jti)
     {
         await _service.RevokeAsync(jti!, TimeSpan.FromMinutes(5), Ct);
-
-        VerifyNoStringSetCalls();
+        VerifyNoSetCalls();
     }
 
     [Fact]
     public async Task IsRevokedAsync_WhenKeyExists_ReturnsTrue()
     {
-        _dbMock
-            .Setup(d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
-            .ReturnsAsync(true);
+        _cacheMock
+            .Setup(d => d.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([1]);
 
         var result = await _service.IsRevokedAsync("abc", Ct);
 
@@ -248,9 +215,9 @@ public class JwtProviderTests
     [Fact]
     public async Task IsRevokedAsync_WhenKeyMissing_ReturnsFalse()
     {
-        _dbMock
-            .Setup(d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
-            .ReturnsAsync(false);
+        _cacheMock
+            .Setup(d => d.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((byte[]?)null);
 
         var result = await _service.IsRevokedAsync("abc", Ct);
 
@@ -258,17 +225,18 @@ public class JwtProviderTests
     }
 
     [Fact]
-    public async Task IsRevokedAsync_QueriesExpectedRedisKey()
+    public async Task IsRevokedAsync_QueriesExpectedCacheKey()
     {
-        RedisKey capturedKey = default;
-        _dbMock
-            .Setup(d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
-            .Callback<RedisKey, CommandFlags>((key, _) => capturedKey = key)
-            .ReturnsAsync(false);
+        string? capturedKey = null;
+
+        _cacheMock
+            .Setup(d => d.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback<string, CancellationToken>((key, _) => capturedKey = key)
+            .ReturnsAsync((byte[]?)null);
 
         await _service.IsRevokedAsync("abc123", Ct);
 
-        Assert.Equal("jwt-denylist:abc123", capturedKey.ToString());
+        Assert.Equal("jwt-denylist:abc123", capturedKey);
     }
 
     [Theory]
@@ -280,23 +248,12 @@ public class JwtProviderTests
         var result = await _service.IsRevokedAsync(jti!, Ct);
 
         Assert.False(result);
-        _dbMock.Verify(
-            d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()),
-            Times.Never);
+
+        _cacheMock.Verify(d => d.GetAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private void VerifyNoStringSetCalls()
+    private void VerifyNoSetCalls()
     {
-        _dbMock.Verify(
-            d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<When>(), It.IsAny<CommandFlags>()),
-            Times.Never);
-
-        _dbMock.Verify(
-            d => d.StringSetAsync(
-                It.IsAny<RedisKey>(), It.IsAny<RedisValue>(),
-                It.IsAny<TimeSpan?>(), It.IsAny<bool>(), It.IsAny<When>(), It.IsAny<CommandFlags>()),
-            Times.Never);
+        _cacheMock.Verify(d => d.SetAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<DistributedCacheEntryOptions>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

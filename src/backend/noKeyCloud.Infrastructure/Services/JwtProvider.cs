@@ -3,20 +3,20 @@ using noKeyCloud.Application.Abstractions.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using noKeyCloud.Application.Configuration;
 using StackExchange.Redis;
 
 namespace noKeyCloud.Infrastructure.Services;
 
-public class JwtProvider(IConnectionMultiplexer redis, IOptions<JwtOptions> jwtOptions) : IJwtProvider
+public class JwtProvider(IDistributedCache cache, IOptions<JwtOptions> jwtOptions) : IJwtProvider
 
 {
     public const string SessionIdClaimType = "sid";
     private readonly JwtOptions _options = jwtOptions.Value;
     
     private const string KeyPrefix = "jwt-denylist:";
-    private readonly IDatabase _cache = redis.GetDatabase();
     private readonly TimeSpan _maxTtl = TimeSpan.FromMinutes(jwtOptions.Value.AccessTokenLifetimeMinutes);
     
     public Task<string> JwtTokenService(Guid? id, bool isAdmin, Guid sessionId)
@@ -59,21 +59,18 @@ public class JwtProvider(IConnectionMultiplexer redis, IOptions<JwtOptions> jwtO
     {
         if (string.IsNullOrWhiteSpace(jti)) return;
 
-        cancellationToken.ThrowIfCancellationRequested();
-
         var effectiveTtl = ttl > _maxTtl ? _maxTtl : ttl;
         if (effectiveTtl <= TimeSpan.Zero) return;
  
-        await _cache.StringSetAsync($"{KeyPrefix}{jti}", "1", effectiveTtl);
-        await _cache.StringSetAsync($"{KeyPrefix}{jti}", "1", effectiveTtl, false, When.Always, CommandFlags.None);
+        await cache.SetStringAsync($"{KeyPrefix}{jti}", "1", new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = effectiveTtl }, cancellationToken);
     }
 
     public async Task<bool> IsRevokedAsync(string jti, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(jti)) return false;
 
-        cancellationToken.ThrowIfCancellationRequested();
+        var value = await cache.GetStringAsync( $"{KeyPrefix}{jti}", cancellationToken);
 
-        return await _cache.KeyExistsAsync($"{KeyPrefix}{jti}");
+        return value != null;
     }
 }

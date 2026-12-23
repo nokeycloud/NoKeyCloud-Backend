@@ -1,42 +1,44 @@
+using Microsoft.Extensions.Caching.Distributed;
 using noKeyCloud.Application.Abstractions.Services;
 using StackExchange.Redis;
 
 namespace noKeyCloud.Infrastructure.Services;
 
-public class OpaqueSessionStoreProvider(IConnectionMultiplexer redis) : IOpaqueSessionStore
+public class OpaqueSessionStoreProvider(IDistributedCache cache) : IOpaqueSessionStore
 {
-    private readonly IDatabase _db = redis.GetDatabase();
 
     public async Task SaveSessionAsync(Guid sessionId, Guid userId, string serverLoginState, TimeSpan? expiry = null)
     {
         var ttl = expiry ?? TimeSpan.FromMinutes(5);
-        await _db.StringSetAsync($"opaque:state:{sessionId}", serverLoginState, ttl);
-        await _db.StringSetAsync($"opaque:user:{sessionId}", userId.ToString(), ttl);
+        await cache.SetStringAsync($"opaque:state:{sessionId}", serverLoginState, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl });
+        await cache.SetStringAsync($"opaque:user:{sessionId}", userId.ToString(), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl });
     }
 
     public async Task<string?> GetServerLoginStateAsync(Guid sessionId)
     {
-        var val = await _db.StringGetAsync($"opaque:state:{sessionId}");
-        return val.IsNullOrEmpty ? null : val.ToString();
+        var val = await cache.GetStringAsync($"opaque:state:{sessionId}");
+        return val;
     }
 
     public async Task<Guid?> GetUserIdAsync(Guid sessionId)
     {
-        var val = await _db.StringGetAsync($"opaque:user:{sessionId}");
-        return val.IsNullOrEmpty ? null : Guid.Parse(val.ToString()!);
+        var val = await cache.GetStringAsync($"opaque:user:{sessionId}");
+        return string.IsNullOrEmpty(val) ? null : Guid.Parse(val);
     }
 
     public async Task<bool> DeleteSessionAsync(Guid sessionId)
     {
         var stateKey = $"opaque:state:{sessionId}";
-        var userKey  = $"opaque:user:{sessionId}";
+        var userKey = $"opaque:user:{sessionId}";
         
-        var batch = _db.CreateBatch();
-        var delState = batch.KeyDeleteAsync(stateKey);
-        var delUser  = batch.KeyDeleteAsync(userKey);
-        batch.Execute();
-        await Task.WhenAll(delState, delUser);
+        await Task.WhenAll(
+            cache.RemoveAsync($"opaque:state:{sessionId}"),
+            cache.RemoveAsync($"opaque:user:{sessionId}")
+        );
 
-        return !await _db.KeyExistsAsync(stateKey);
+        var stateExists = await cache.GetStringAsync(stateKey) != null;
+        var userExists = await cache.GetStringAsync(userKey) != null;
+
+        return !stateExists && !userExists;
     }
 }

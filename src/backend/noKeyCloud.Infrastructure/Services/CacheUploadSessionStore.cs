@@ -3,7 +3,7 @@ using noKeyCloud.Application.Abstractions.Services;
 
 namespace noKeyCloud.Infrastructure.Services;
 
-public class RedisUploadSessionStore(IDistributedCache cache) : IUploadSessionStore
+public class CacheUploadSessionStore(IDistributedCache cache) : IUploadSessionStore
 {
     private const string KeyPrefix = "UploadSession_";
 
