@@ -1,4 +1,5 @@
-﻿
+﻿using noKeyCloud.Contracts.Vault;
+
 namespace noKeyCloud.Contracts.Authenticate;
 
 public class RegisterUserRequest
@@ -13,4 +14,7 @@ public class RegisterUserRequest
     public required byte[] RootFolderKey { get; set; }
     public required byte[] TrashFolderKey { get; set; }
     public string? RegisterInviteCode { get; set; }
+    public required Argon2idParamsDto Argon2idParams { get; set; }
+    public required byte[] RecoverySalt { get; set; }
+    public required Argon2idParamsDto RecoveryArgon2idParams { get; set; }
 }

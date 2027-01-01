@@ -13,7 +13,11 @@ internal class MasterKeyWrapConfiguration : IEntityTypeConfiguration<MasterKeyWr
             t.HasCheckConstraint(
                 "CK_MasterKeyWraps_Argon2Required",
                 "(\"Type\" NOT IN ('OpaquePassword', 'Passphrase')) OR " +
-                "(\"Argon2MemorySizeKiB\" >= 19456 AND \"Argon2Iterations\" >= 2 AND \"Argon2Parallelism\" >= 1)");
+                "(\"Argon2MemorySizeKiB\" BETWEEN 19456 AND 262144 AND " +
+                "\"Argon2Iterations\" BETWEEN 2 AND 10 AND " +
+                "\"Argon2Parallelism\" BETWEEN 1 AND 16 AND " +
+                "\"Argon2MemorySizeKiB\" >= 8 * \"Argon2Parallelism\" AND " +
+                "octet_length(\"Salt\") = 16)");
 
             t.HasCheckConstraint(
                 "CK_MasterKeyWraps_WebAuthnPrfCredentialRequired",

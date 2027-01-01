@@ -4,15 +4,21 @@ using noKeyCloud.Application.Features.Folders;
 using noKeyCloud.Application.Features.Users.Register;
 using noKeyCloud.Domain.Entities;
 using noKeyCloud.Domain.Enums;
+using noKeyCloud.Domain.ValueObjects;
 
 namespace noKeyCloud.Application.UnitTests.Features.Users.Register;
 
 public class RegisterUserTests
 {
     private static readonly byte[] EncryptedMasterKey = [1];
-    private static readonly byte[] KeySalt = [2];
+    private static readonly byte[] KeySalt = Enumerable
+        .Repeat((byte)2, Argon2idParams.SaltLength)
+        .ToArray();
     private static readonly byte[] RecoveryEncryptedMasterKey = [3];
     private static readonly byte[] RootFolderKey = [4];
+    private static readonly byte[] RecoverySalt = Enumerable
+        .Repeat((byte)5, Argon2idParams.SaltLength)
+        .ToArray();
 
     private readonly Mock<IUserRepository> _userRepositoryMock;
     private readonly Mock<IFolderRepository> _folderRepositoryMock;
@@ -57,7 +63,10 @@ public class RegisterUserTests
             RecoveryEncryptedMasterKey: RecoveryEncryptedMasterKey,
             RootFolderKey: RootFolderKey,
             TrashFolderKey: new byte[] { 1, 2, 3 },
-            RegisterInviteCode: inviteCode);
+            RegisterInviteCode: inviteCode,
+            Argon2idParams: new noKeyCloud.Contracts.Vault.Argon2idParamsDto(65536, 3, 1),
+            RecoverySalt: RecoverySalt,
+            RecoveryArgon2idParams: new noKeyCloud.Contracts.Vault.Argon2idParamsDto(65536, 3, 1));
 
     private void SetupFirstUserPersist()
     {
@@ -137,6 +146,8 @@ public class RegisterUserTests
         Assert.Equal(RecoveryMethodType.Secret_Recovery, capturedRecovery.RecoveryMethodType);
         Assert.Equal(RecoveryEncryptedMasterKey, capturedRecovery.EncryptedRecoveryData);
         Assert.True(capturedRecovery.IsActive);
+        Assert.Equal(RecoverySalt, capturedRecovery!.Salt);
+        Assert.NotNull(capturedRecovery.Argon2idParams);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -202,6 +213,7 @@ public class RegisterUserTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal("An invite code is required to register.", result.Error);
+        _userRepositoryMock.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -407,7 +419,10 @@ public class RegisterUserTests
             RecoveryEncryptedMasterKey,
             RootFolderKey,
             null,
-            null);
+            null,
+            new noKeyCloud.Contracts.Vault.Argon2idParamsDto(65536, 3, 1),
+            RecoverySalt,
+            new noKeyCloud.Contracts.Vault.Argon2idParamsDto(65536, 3, 1));
 
         await _handler.Handle(command, CancellationToken.None);
 
@@ -416,7 +431,7 @@ public class RegisterUserTests
     }
 
     [Fact]
-    public async Task Handle_WhenSaveChangesThrows_ShouldReturnFailureWithMessage()
+    public async Task Handle_WhenSaveChangesThrows_ShouldReturnGenericFailure()
     {
         SetupFirstUserPersist();
         _unitOfWorkMock
@@ -426,7 +441,7 @@ public class RegisterUserTests
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("DB constraint violation", result.Error);
+        Assert.Equal("Registration failed.", result.Error);
     }
 
     [Fact]
@@ -438,5 +453,97 @@ public class RegisterUserTests
 
         _registerInviteRepositoryMock.Verify(
             r => r.GetByCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPersistProvidedArgon2idParams()
+    {
+        User? capturedUser = null;
+        MasterKeyWrap? capturedWrap = null;
+
+        SetupFirstUserPersist();
+        _userRepositoryMock
+            .Setup(r => r.CreateUser(It.IsAny<User>()))
+            .Callback<User>(u => capturedUser = u);
+        _masterKeyWrapRepositoryMock
+            .Setup(r => r.Add(It.IsAny<MasterKeyWrap>()))
+            .Callback<MasterKeyWrap>(w => capturedWrap = w);
+
+        var command = BuildCommand() with
+        {
+            Argon2idParams = new noKeyCloud.Contracts.Vault.Argon2idParamsDto(32768, 4, 2)
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(capturedUser);
+        Assert.NotNull(capturedWrap);
+        Assert.NotNull(capturedWrap!.Argon2idParams);
+        Assert.Equal(32768, capturedWrap.Argon2idParams!.MemorySizeKiB);
+        Assert.Equal(4, capturedWrap.Argon2idParams!.Iterations);
+        Assert.Equal(2, capturedWrap.Argon2idParams!.Parallelism);
+    }
+
+    [Fact]
+    public async Task Handle_WhenKeySaltHasWrongLength_ShouldReturnGenericFailureWithoutPersisting()
+    {
+        SetupFirstUserPersist();
+        var command = BuildCommand() with { KeySalt = [1, 2, 3] };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Registration failed.", result.Error);
+        _userRepositoryMock.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenRecoverySaltHasWrongLength_ShouldReturnGenericFailureWithoutPersisting()
+    {
+        SetupFirstUserPersist();
+        var command = BuildCommand() with { RecoverySalt = [1, 2, 3] };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Registration failed.", result.Error);
+        _userRepositoryMock.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_RecoveryArgon2idMemoryBelowEightTimesParallelism_ShouldReturnGenericFailure()
+    {
+        SetupFirstUserPersist();
+        var command = BuildCommand() with
+        {
+            RecoveryArgon2idParams = new noKeyCloud.Contracts.Vault.Argon2idParamsDto(19456, 2, 3000)
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Registration failed.", result.Error);
+        _userRepositoryMock.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_Argon2idParamsAboveMaximum_ShouldReturnGenericFailureWithoutPersisting()
+    {
+        SetupFirstUserPersist();
+        var command = BuildCommand() with
+        {
+            Argon2idParams = new noKeyCloud.Contracts.Vault.Argon2idParamsDto(262145, 2, 1)
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Registration failed.", result.Error);
+        _userRepositoryMock.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

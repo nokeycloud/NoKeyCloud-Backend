@@ -5,15 +5,12 @@ using noKeyCloud.Application.Abstractions.Services;
 using noKeyCloud.Application.Configuration;
 using noKeyCloud.Contracts.Authenticate;
 using noKeyCloud.Shared.Common;
-using noKeyCloud.Domain.Enums;
 
 namespace noKeyCloud.Application.Features.Users.LoginVerify;
 
     public class LoginVerifyCommandHandler(
         IAuthService authService,
-        IFolderRepository folderRepository,
         IUserRepository userRepository,
-        IMasterKeyWrapRepository masterKeyWrapRepository,
         IOptions<JwtOptions> jwtOptions)
         : IRequestHandler<LoginVerifyCommand, Result<LoginVerifyResult>>
     {
@@ -45,24 +42,13 @@ namespace noKeyCloud.Application.Features.Users.LoginVerify;
 
             var refreshToken = authService.RefreshTokens.GenerateRefreshToken();
             await authService.RefreshTokens.StoreRefreshTokenAsync(userId, authSessionId, refreshToken, TimeSpan.FromHours(_options.RefreshTokenLifetimeHours), cancellationToken);
-            var rootFolder = await folderRepository.GetUserHomeFolder(userId, cancellationToken);
 
             var deleteSession = await authService.OpaqueSessions.DeleteSessionAsync(sessionIdGuid);
 
             if (!deleteSession) return Result<LoginVerifyResult>.Failure("Could not remove session");
             
-            var masterKey = await masterKeyWrapRepository.GetByUserIdAndTypeAsync(userId, MasterKeyWrapType.OpaquePassword, cancellationToken);
-            if (masterKey is null)
-            {
-                return Result<LoginVerifyResult>.Failure("Master key not found.");
-            }
-            
-            var responsePayload = new LoginVerifyResponse(
-                masterKey.WrappedMasterKey,
-                masterKey.Salt);
-            
             var handlerResult = new LoginVerifyResult(
-                responsePayload, 
+                new LoginVerifyResponse(DateTime.UtcNow.AddMinutes(_options.AccessTokenLifetimeMinutes)),
                 token, 
                 refreshToken
             );

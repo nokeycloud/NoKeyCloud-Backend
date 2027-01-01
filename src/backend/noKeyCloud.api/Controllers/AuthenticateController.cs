@@ -43,7 +43,10 @@ public class AuthenticateController : ControllerBase
             request.RecoveryEncryptedMasterKey,
             request.RootFolderKey,
             request.TrashFolderKey,
-            request.RegisterInviteCode);
+            request.RegisterInviteCode,
+            request.Argon2idParams,
+            request.RecoverySalt,
+            request.RecoveryArgon2idParams);
 
         var result = await _mediator.Send(command);
         if (result.IsSuccess)
@@ -53,7 +56,7 @@ public class AuthenticateController : ControllerBase
         return BadRequest(result.Error);
     }
 
-    [HttpPost("login/init")]
+    [HttpPost("opaque/login/init")]
     public async Task<IActionResult> InitLogin([FromBody] LoginInitRequest request)
     {
         var command = new LoginInitCommand(
@@ -71,7 +74,7 @@ public class AuthenticateController : ControllerBase
         return BadRequest(result.Error);
     }
 
-    [HttpPost("login/verify")]
+    [HttpPost("opaque/login/verify")]
     public async Task<IActionResult> VerifyLogin([FromBody] LoginVerifyRequest request)
     {
         var command = new LoginVerifyCommand(
