@@ -27,7 +27,7 @@ public class GetMasterKeyWrapHandlerTests
         var userId = Guid.NewGuid();
         var wrapId = Guid.NewGuid();
         var encryptedKey = new byte[] { 1, 2, 3 };
-        var salt = new byte[] { 4, 5, 6 };
+        var salt = Enumerable.Repeat((byte)4, Argon2idParams.SaltLength).ToArray();
         var kdf = new Argon2idParams(65_536, 3, 2);
 
         var wrap = new MasterKeyWrap(wrapId, userId, MasterKeyWrapType.OpaquePassword, encryptedKey, salt, kdf);
@@ -57,8 +57,11 @@ public class GetMasterKeyWrapHandlerTests
         var userId = Guid.NewGuid();
         var wrapId = Guid.NewGuid();
         var credentialId = Guid.NewGuid();
+        var encryptedKey = new byte[] { 10, 20 };
+        var salt = Enumerable.Repeat((byte)30, Argon2idParams.SaltLength).ToArray();
+
         var wrap = new MasterKeyWrap(
-            wrapId, userId, MasterKeyWrapType.WebAuthn, [10, 20], [30, 40],
+            wrapId, userId, MasterKeyWrapType.WebAuthn, encryptedKey, salt,
             argon2idParams: null, webAuthnCredentialId: credentialId);
 
         _repositoryMock

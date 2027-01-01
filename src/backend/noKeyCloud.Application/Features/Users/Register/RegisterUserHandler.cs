@@ -47,6 +47,19 @@ public class RegisterUserHandler(
         
         try
         {
+            Argon2idParams.ValidateSalt(request.KeySalt, nameof(request.KeySalt));
+            Argon2idParams.ValidateSalt(request.RecoverySalt, nameof(request.RecoverySalt));
+
+            var recoveryArgon2idParams = new Argon2idParams(
+                request.RecoveryArgon2idParams.MemorySizeKiB,
+                request.RecoveryArgon2idParams.Iterations,
+                request.RecoveryArgon2idParams.Parallelism);
+
+            var argon2idParams = new Argon2idParams(
+                request.Argon2idParams.MemorySizeKiB,
+                request.Argon2idParams.Iterations,
+                request.Argon2idParams.Parallelism);
+
             var userId = Guid.NewGuid();
             
             var user = new User(
@@ -89,6 +102,8 @@ public class RegisterUserHandler(
                 Guid.NewGuid(),
                 RecoveryMethodType.Secret_Recovery,
                 request.RecoveryEncryptedMasterKey,
+                request.RecoverySalt,
+                recoveryArgon2idParams,
                 userId);
 
             var registrationRecord = new OpaqueCredential(
@@ -102,8 +117,7 @@ public class RegisterUserHandler(
                 MasterKeyWrapType.OpaquePassword,
                 request.EncryptedMasterKey,
                 request.KeySalt,
-                Argon2idParams.Default);
-                
+                argon2idParams);
 
             userRepository.CreateUser(user);
             folderRepository.Add(rootFolder);
@@ -121,9 +135,9 @@ public class RegisterUserHandler(
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            return Result.Failure(e.Message);
+            return Result.Failure("Registration failed.");
         }
 
         return Result.Success();

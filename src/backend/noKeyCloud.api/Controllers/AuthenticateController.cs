@@ -43,7 +43,10 @@ public class AuthenticateController : ControllerBase
             request.RecoveryEncryptedMasterKey,
             request.RootFolderKey,
             request.TrashFolderKey,
-            request.RegisterInviteCode);
+            request.RegisterInviteCode,
+            request.Argon2idParams,
+            request.RecoverySalt,
+            request.RecoveryArgon2idParams);
 
         var result = await _mediator.Send(command);
         if (result.IsSuccess)

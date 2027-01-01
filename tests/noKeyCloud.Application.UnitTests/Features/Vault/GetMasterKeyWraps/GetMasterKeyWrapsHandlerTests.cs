@@ -25,12 +25,16 @@ public class GetMasterKeyWrapsHandlerTests
     public async Task Handle_WhenUserHasMultipleWraps_ShouldReturnAllMapped()
     {
         var userId = Guid.NewGuid();
+        var saltA = Enumerable.Repeat((byte)3, Argon2idParams.SaltLength).ToArray();
+        var saltB = Enumerable.Repeat((byte)7, Argon2idParams.SaltLength).ToArray();
+        var saltC = Enumerable.Repeat((byte)11, Argon2idParams.SaltLength).ToArray();
+
         var opaqueWrap = new MasterKeyWrap(
-            Guid.NewGuid(), userId, MasterKeyWrapType.OpaquePassword, [1, 2], [3, 4], Argon2idParams.Default);
+            Guid.NewGuid(), userId, MasterKeyWrapType.OpaquePassword, [1, 2], saltA, Argon2idParams.Default);
         var passphraseWrap = new MasterKeyWrap(
-            Guid.NewGuid(), userId, MasterKeyWrapType.Passphrase, [5, 6], [7, 8], new Argon2idParams(32_768, 4, 1));
+            Guid.NewGuid(), userId, MasterKeyWrapType.Passphrase, [5, 6], saltB, new Argon2idParams(32_768, 4, 1));
         var webAuthnWrap = new MasterKeyWrap(
-            Guid.NewGuid(), userId, MasterKeyWrapType.WebAuthn, [9, 10], [11, 12],
+            Guid.NewGuid(), userId, MasterKeyWrapType.WebAuthn, [9, 10], saltC,
             argon2idParams: null, webAuthnCredentialId: Guid.NewGuid());
 
         _repositoryMock

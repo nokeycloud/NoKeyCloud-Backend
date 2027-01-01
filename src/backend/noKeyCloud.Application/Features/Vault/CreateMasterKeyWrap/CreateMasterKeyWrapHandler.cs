@@ -17,9 +17,9 @@ public class CreateMasterKeyWrapHandler(
         CreateMasterKeyWrapCommand request,
         CancellationToken cancellationToken)
     {
-        if (request.EncryptedMasterKey.Length == 0 || request.KeySalt.Length == 0)
+        if (request.EncryptedMasterKey.Length == 0 || request.KeySalt.Length != Argon2idParams.SaltLength)
         {
-            return Result<CreateWrapResponse>.Failure("Encrypted master key and salt are required.");
+            return Result<CreateWrapResponse>.Failure("Invalid master key wrap parameters.");
         }
 
         var wrapType = VaultWrapMapper.ToDomain(request.Type);
@@ -60,9 +60,9 @@ public class CreateMasterKeyWrapHandler(
 
             return Result<CreateWrapResponse>.Success(new CreateWrapResponse(wrap.Id));
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            return Result<CreateWrapResponse>.Failure(ex.Message);
+            return Result<CreateWrapResponse>.Failure("Invalid master key wrap parameters.");
         }
     }
 }

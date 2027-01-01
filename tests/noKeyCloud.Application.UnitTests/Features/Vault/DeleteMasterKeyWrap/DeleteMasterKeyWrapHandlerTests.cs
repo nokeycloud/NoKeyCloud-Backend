@@ -23,7 +23,13 @@ public class DeleteMasterKeyWrapHandlerTests
     }
 
     private static MasterKeyWrap CreateWrap(Guid userId, MasterKeyWrapType type = MasterKeyWrapType.Passphrase) =>
-        new(Guid.NewGuid(), userId, type, [1, 2, 3], [4, 5, 6], Argon2idParams.Default);
+        new(
+            Guid.NewGuid(),
+            userId,
+            type,
+            [1, 2, 3],
+            Enumerable.Repeat((byte)4, Argon2idParams.SaltLength).ToArray(),
+            Argon2idParams.Default);
 
     [Fact]
     public async Task Handle_WhenMultipleWrapsExistAndTargetFound_ShouldDeleteAndSave()

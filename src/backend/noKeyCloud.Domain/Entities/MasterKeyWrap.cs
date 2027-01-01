@@ -35,6 +35,8 @@ public class MasterKeyWrap
                 throw new ArgumentException("WebAuthnPrf wraps require a WebAuthnCredentialId.", nameof(webAuthnCredentialId));
         }
 
+        Argon2idParams.ValidateSalt(salt, nameof(salt));
+
         Id = id;
         UserId = userId;
         Type = type;
